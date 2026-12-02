@@ -1,0 +1,45 @@
+{
+  "normalized": true,
+  "duels": 48,
+  "wins": 48,
+  "winrate": 1,
+  "bt": 0.8833333333333329,
+  "bigLoss": 0,
+  "avgMargin": 3.8333333333333335,
+  "perRef": {
+    "SPELLHIVE": {
+      "w": 6,
+      "n": 6
+    },
+    "CIPHER ORCHARD": {
+      "w": 6,
+      "n": 6
+    },
+    "MONSOON LEXICON": {
+      "w": 6,
+      "n": 6
+    },
+    "LETTERFALL": {
+      "w": 6,
+      "n": 6
+    },
+    "CHAINSPELL": {
+      "w": 6,
+      "n": 6
+    },
+    "SPLICE": {
+      "w": 6,
+      "n": 6
+    },
+    "TWENTY-ONE LETTERS": {
+      "w": 6,
+      "n": 6
+    },
+    "RUNG RUNNER": {
+      "w": 6,
+      "n": 6
+    }
+  },
+  "gate": "PASS",
+  "run": 6
+}

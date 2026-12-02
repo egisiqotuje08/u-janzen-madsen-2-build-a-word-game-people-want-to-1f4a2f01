@@ -1,0 +1,65 @@
+// main.js — boots LAST WORD: reads ?seed= / ?shot=, wires input to the round engine,
+// runs the turn timer, gives VEX its delayed reply, and re-renders after every change.
+import { newMatch, playerPlay, vexPlay, tick } from './round.js';
+import { render, floatScore } from './render.js';
+import { bindInput } from './input.js';
+import { sfx } from './audio.js';
+import { applyShot } from './shots.js';
+
+const params = new URLSearchParams(location.search);
+const seed = Number(params.get('seed') || 7);
+const shot = params.get('shot');
+let st = newMatch(seed);
+if (shot) applyShot(st, shot);
+
+const inputCtl = bindInput(st, {
+  onWord(entry, el) {
+    const before = st.youScore;
+    playerPlay(st, entry, !!el);
+    if (st.youScore > before) {
+      sfx(st.youScore - before >= 30 ? 'great' : 'good');
+      if (el) { const r = el.getBoundingClientRect(); floatScore(st.youScore - before, r.left + r.width / 2 - 20, r.top - 10); }
+    } else {
+      sfx('bad');
+      if (el) { el.classList.add('shake'); setTimeout(() => el.classList.remove('shake'), 350); }
+    }
+    render(st);
+    if (st.phase === 'play' && st.turn === 'vex') {
+      setTimeout(() => { vexPlay(st); sfx('vex'); render(st); afterVex(); }, 900);
+    }
+    if (st.phase === 'end') sfx('fanfare');
+  },
+  onUnknown(raw) {
+    st.feedback = { kind: 'bad', html: `✗ <b>${raw}</b> is not in the game's word bank. Pick a tile or try another word.` };
+    sfx('bad'); render(st);
+  },
+  onRematch() {
+    // Fresh match in place, so every closure that captured `st` sees the new game.
+    Object.assign(st, newMatch(seed + Math.floor(Math.random() * 100000) + 1));
+    sfx('flip'); render(st); inputCtl.focusInput();
+  },
+});
+function afterVex() {
+  if (st.stealNote) sfx('steal');
+  if (st.phase === 'end') { sfx('fanfare'); return; }
+  // A round VEX finished can hand VEX the first move of the next round — keep the chain going.
+  if (st.turn === 'vex') setTimeout(() => { vexPlay(st); sfx('vex'); render(st); afterVex(); }, 900);
+}
+
+// Turn timer: ticks only on the player's turn, never in screenshot mode.
+let last = performance.now();
+function loop(now) {
+  const dt = (now - last) / 1000; last = now;
+  if (!shot && st.phase === 'play' && st.turn === 'you') {
+    const strikesBefore = st.strikes;
+    tick(st, dt);
+    if (st.strikes !== strikesBefore) sfx('bad');
+    render(st);
+  }
+  requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+window.__st = st; // playtest hook: lets the CDP harness read state (harmless in normal play)
+render(st);
+if (!shot) inputCtl.focusInput();
