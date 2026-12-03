@@ -31,7 +31,7 @@ export const WORDS = [
   W('MARKET','place','food','et'), W('TOWER','place','royal sky','er'), W('CAVE','place','beast magic','ave'), W('GARDEN','place','food','en'),
   W('LIGHTHOUSE','place','sea light','ouse'), W('PALACE','place','royal','ace'), W('DESERT','place','sky','ert'), W('LAGOON','place','sea','oon'),
   W('LIBRARY','place','magic','ary'), W('BAKERY','place','food','ery'), W('VOLCANO','place','beast','o'), W('OBSERVATORY','place','sky','ory'),
-  W('SEASHORE','place','sea','ore'), W('THRONE','place','royal','one'), W('ORCHARD','place','food','ard'), W('HIDEOUT','place','sea magic','out'),
+  W('SEASHORE','place','sea','ore'), W('KEEP','place','royal','eep'), W('ORCHARD','place','food','ard'), W('HIDEOUT','place','sea magic','out'),
   // HOW — adverbs
   W('QUIETLY','adverb','magic','ly'), W('BRAVELY','adverb','royal','ly'), W('SLOWLY','adverb','sea','ly'), W('BRIGHTLY','adverb','light','ly'),
   W('SECRETLY','adverb','magic','ly'), W('HAPPILY','adverb','music','ly'), W('GENTLY','adverb','sea','ly'), W('PROUDLY','adverb','royal','ly'),
@@ -60,3 +60,10 @@ export const SLOTS = [
   { label: 'HOW 2', pos: 'adverb', glueBefore: '' },
 ];
 export const POS_NAME = { noun: 'a noun', verb: 'a verb', place: 'a place', adverb: 'an adverb' };
+
+// The WHAT 2 glue is the article "a" — it becomes "an" before a vowel word ("an owl"),
+// so finished sentences read as written English, not slot filler.
+export function glueFor(slot, word) {
+  if (slot.glueBefore === 'a' && word && 'AEIOU'.includes(word[0])) return 'an';
+  return slot.glueBefore;
+}

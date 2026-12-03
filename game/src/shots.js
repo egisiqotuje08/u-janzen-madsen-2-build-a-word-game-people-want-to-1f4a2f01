@@ -54,7 +54,8 @@ export function applyShot(st, shot) {
     vexPlay(st);
     forceAntiBold(st);
     st.stealCharge = 1;
-    st.feedback = { kind: 'good', score: playerFeedback.score, html: '✓ <b>GENTLY</b> landed. VEX answered — your move. Anti-bold card: shorter pays more!' };
+    const lastYou = [...st.sentence].reverse().find((s) => s.who === 'you');
+    st.feedback = { kind: 'good', score: playerFeedback.score, html: `✓ <b>${lastYou ? lastYou.entry.w : 'WORD'}</b> landed. VEX answered — your move. Anti-bold card: shorter pays more!` };
     st.bubble = 'One charge banked, darling. Pick bold again… I dare you.';
     // Theatre: preview the leanest legal word — on an anti-bold card the short word wins,
     // and the after-sentence shows it in place before the player commits.

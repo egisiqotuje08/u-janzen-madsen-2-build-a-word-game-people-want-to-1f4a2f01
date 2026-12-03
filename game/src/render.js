@@ -1,7 +1,7 @@
 // render.js — draws the whole stage from match state: HUD, the shared sentence with its slot
 // ghosts, the sentence-theatre preview (before/after + priced consequence), the trap card,
 // turn timer, feedback banner, word tiles, VEX and the end screen.
-import { SLOTS } from './wordbank.js';
+import { SLOTS, glueFor } from './wordbank.js';
 import { currentSlot, sentenceText } from './round.js';
 import { previewFor, forecastChip, defaultPreview } from './preview.js';
 import { vexSvg, vexMood, vexPreviewLine } from './rival.js';
@@ -22,8 +22,8 @@ export function render(st) {
   // Sentence: glue words + placed words + ghost slots, the next slot glowing.
   const parts = [];
   SLOTS.forEach((slot, i) => {
-    if (slot.glueBefore) parts.push(`<span class="glue">${slot.glueBefore}</span>`);
     const placed = st.sentence[i];
+    if (slot.glueBefore) parts.push(`<span class="glue">${glueFor(slot, placed ? placed.entry.w : '')}</span>`);
     // Alliteration pairs wear a gold underline: the second word's owner banks +4 at round end.
     const allit = placed && i > 0 && st.sentence[i - 1] && placed.entry.w[0] === st.sentence[i - 1].entry.w[0];
     if (placed) parts.push(`<span class="slotword ${placed.who}${allit ? ' allit' : ''}${i === st.sentence.length - 1 && st.sentence.length !== lastSentenceLen ? ' pop' : ''}">${placed.entry.w}${allit ? ' ♪' : ''}</span>`);
@@ -56,11 +56,6 @@ export function render(st) {
       ? `⚠ VEX STEAL CHARGE ${st.stealCharge}/2 — one more BOLD PICK arms the steal!`
       : (st.streak >= 2 ? `STREAK ×${st.streak} — bonus growing!` : (st.strikes ? `STRIKES ${st.strikes}/3` : ''));
 
-  // Core rule strip: slot + card + controls in one line, always beside the tiles.
-  $('coreRule').innerHTML = st.phase === 'end'
-    ? 'MATCH OVER — REMATCH?'
-    : `FILL <b>${currentSlot(st).label}</b> · OBEY: <b>${st.card ? st.card.text : ''}</b>${st.card && st.card.antiBold ? ' · <b>SHORTER PAYS MORE</b>' : ''} · HOVER TO PREVIEW · CLICK TO PLAY`;
-
   // Feedback banner.
   const fb = $('feedback');
   if (st.feedback) {
@@ -78,7 +73,7 @@ export function render(st) {
     if (pv) {
       const line = (parts) => parts.map((p) => `<span class="pv-${p.kind}">${p.text}</span>`).join(' ');
       pvEl.className = pv.valid ? 'good' : 'bad';
-      pvEl.innerHTML = `<div class="pv-head"><span>PREVIEW — SAY THE SENTENCE</span><span class="pv-hint">hover to preview · click to play</span></div>
+      pvEl.innerHTML = `<div class="pv-head"><span>PREVIEW — SAY THE SENTENCE · FILL ${currentSlot(st).label} · OBEY ${st.card.text}${st.card.antiBold ? ' · SHORTER PAYS MORE' : ''}</span><span class="pv-hint">hover to preview · click to play</span></div>
         <div class="pv-line pv-before">${line(pv.before)}</div>
         <div class="pv-line pv-after">${line(pv.after)}</div>
         <div class="pv-compact">${pv.line}</div>
@@ -87,7 +82,7 @@ export function render(st) {
   } else if (st.phase === 'play') {
     pvEl.className = '';
     pvEl.innerHTML = `<div class="pv-head"><span>THE SENTENCE SO FAR</span></div>
-      <div class="pv-line pv-after">${st.sentence.map((s) => `${s.slot.glueBefore ? `<span class="pv-glue">${s.slot.glueBefore}</span> ` : ''}<span class="pv-${s.who}">${s.entry.w}</span>`).join(' ')} <span class="pv-glue">…</span></div>
+      <div class="pv-line pv-after">${st.sentence.map((s) => `${s.slot.glueBefore ? `<span class="pv-glue">${glueFor(s.slot, s.entry.w)}</span> ` : ''}<span class="pv-${s.who}">${s.entry.w}</span>`).join(' ')} <span class="pv-glue">…</span></div>
       <div class="pv-compact">VEX is writing the next word…</div>`;
   } else {
     pvEl.className = '';

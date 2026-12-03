@@ -1,7 +1,8 @@
-// round.js — the match state machine: 5 rounds, alternating turns, tile dealing, scoring,
-// strikes, the turn timer, VEX steals, round/match endings. Pure logic; rendering lives elsewhere.
-import { WORDS, SLOTS, byPos } from './wordbank.js';
+// round.js — the match state machine: 5 rounds, alternating turns, tile dealing, strikes,
+// the turn timer, VEX steals, round/match endings. Points live in score.js; rendering elsewhere.
+import { WORDS, SLOTS, byPos, glueFor } from './wordbank.js';
 import { usableCards, validate } from './constraints.js';
+import { scoreFor, boldBonus, alliterationPairs } from './score.js';
 import { vexMove, vexLine } from './rival.js';
 
 export function makeRng(seed) {
@@ -80,26 +81,11 @@ export function startTurn(st, first = false) {
   }
 }
 
-// Exported for preview.js: the preview must quote the exact points playerPlay will award.
-export function scoreFor(entry, card, streak) {
-  return 10 + entry.w.length + card.pts + (card.bonus ? card.bonus(entry) : 0) + Math.min(streak, 5) * 2;
-}
-
-// BOLD PICK: the longest legal word earns a bonus that grows with your streak (3 + streak×2) —
-// but every BOLD PICK feeds VEX one STEAL CHARGE, and at 2 charges VEX steals points and cuts
-// your streak. Bold value and steal cost both scale with the streak, so at charge 1/2 neither
-// bolding nor playing safe dominates: the right call depends on streak, length gap and setup.
-// On ANTI-BOLD cards there is no BOLD PICK at all: the card's lean bonus pays shorter words more.
-// streakValue lets preview.js price the bonus with the post-play streak (playerPlay increments
-// the streak before calling this, so the preview passes st.streak + 1 and quotes the same number).
-export function boldBonus(st, entry, streakValue = st.streak) {
-  if (st.card && st.card.antiBold) return 0;
-  const slot = currentSlot(st); const ctx = ctxOf(st);
-  const legal = st.tiles.filter((t) => !t.stolen && validate(t.entry, slot, st.card, ctx).ok);
-  if (!legal.length) return 0;
-  const longest = Math.max(...legal.map((t) => t.entry.w.length));
-  return entry.w.length === longest && legal.length > 1 ? 5 + streakValue * 2 : 0;
-}
+// BOLD PICK pricing lives in score.js. Its consequence lives here: every BOLD PICK feeds
+// VEX one STEAL CHARGE, and at 2 charges the steal is ARMED — telegraphed, and foiled by a
+// word that denies VEX's echo. Bold value and steal cost both scale with the streak, so at
+// charge 1/2 neither bolding nor playing safe dominates: the right call depends on streak,
+// length gap and setup.
 
 function placeWord(st, entry, who) {
   const slot = currentSlot(st);
@@ -116,21 +102,16 @@ function placeWord(st, entry, who) {
 }
 
 function sentenceText(st) {
-  return st.sentence.map((s) => (s.slot.glueBefore ? s.slot.glueBefore + ' ' : '') + s.entry.w.toLowerCase()).join(' ') + (st.sentence.length ? '.' : '');
+  return st.sentence.map((s) => (s.slot.glueBefore ? glueFor(s.slot, s.entry.w) + ' ' : '') + s.entry.w.toLowerCase()).join(' ') + (st.sentence.length ? '.' : '');
 }
 
-// Finale: neighbouring words that start with the same letter form an alliteration pair worth
-// +4 to whoever placed the second word — the finished sentence pays for how it sounds.
+// Finale settlement: score.js finds the alliteration pairs; the state machine pays them.
 function alliteration(st) {
-  const pairs = [];
-  for (let i = 1; i < st.sentence.length; i++) {
-    const a = st.sentence[i - 1].entry.w; const b = st.sentence[i].entry.w;
-    if (a[0] === b[0]) {
-      pairs.push(`${a}·${b}`);
-      if (st.sentence[i].who === 'you') st.allitYou += 4; else st.allitVex += 4;
-      if (st.sentence[i].who === 'you') st.youScore += 4; else st.vexScore += 4;
-    }
+  const found = alliterationPairs(st.sentence);
+  for (const f of found) {
+    if (f.who === 'you') { st.allitYou += 4; st.youScore += 4; } else { st.allitVex += 4; st.vexScore += 4; }
   }
+  const pairs = found.map((f) => f.pair);
   st.allitPairs.push(...pairs);
   return pairs;
 }
@@ -169,7 +150,7 @@ export function playerPlay(st, entry, viaTile) {
     return;
   }
   st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak);
-  const bold = boldBonus(st, entry);
+  const bold = boldBonus(st.tiles, slot, st.card, ctx, st.streak, entry);
   const pts = scoreFor(entry, st.card, st.streak - 1) + bold;
   st.youScore += pts;
   placeWord(st, entry, 'you');

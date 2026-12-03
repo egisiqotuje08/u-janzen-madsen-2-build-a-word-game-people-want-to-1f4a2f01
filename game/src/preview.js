@@ -2,9 +2,10 @@
 // Given the match state and one word, it returns the sentence as it reads now, the sentence as
 // it would read with that word in place, the exact points playing it would award, and what VEX
 // gets (or loses) in reply — so the decision is made by reading the sentence, not scanning meters.
-import { SLOTS, WORDS } from './wordbank.js';
+import { SLOTS, WORDS, glueFor } from './wordbank.js';
 import { validate } from './constraints.js';
-import { currentSlot, ctxOf, scoreFor, boldBonus } from './round.js';
+import { currentSlot, ctxOf } from './round.js';
+import { scoreFor, boldBonus, alliterationPairs } from './score.js';
 
 // How many words for VEX's next slot start with letter L, once `entry` itself is spent?
 // Zero means the echo is denied: VEX cannot bank alliteration, and an armed steal dies.
@@ -23,8 +24,9 @@ function sentenceParts(st, entry, withNew) {
   const parts = [];
   SLOTS.forEach((slot, i) => {
     if (i > st.slotIdx) return;
-    if (slot.glueBefore) parts.push({ text: slot.glueBefore, kind: 'glue' });
     const placed = st.sentence[i];
+    const word = placed ? placed.entry.w : (i === st.slotIdx && withNew ? entry.w : '');
+    if (slot.glueBefore) parts.push({ text: glueFor(slot, word), kind: 'glue' });
     if (placed) parts.push({ text: placed.entry.w, kind: placed.who });
     else if (i === st.slotIdx) parts.push(withNew ? { text: entry.w, kind: 'new' } : { text: '______', kind: 'blank' });
   });
@@ -51,16 +53,11 @@ export function previewFor(st, entry) {
   // On the last word the round ends at once, so the alliteration settlement (+4 per
   // same-letter pair the player owns, including this word's pair) lands in the same
   // score jump — the quote includes it so the number on screen is the number awarded.
-  const bold = valid ? boldBonus(st, entry, st.streak + 1) : 0;
+  const bold = valid ? boldBonus(st.tiles, slot, st.card, ctx, st.streak + 1, entry) : 0;
   const base = valid ? scoreFor(entry, st.card, st.streak) : 0;
   let settleYou = 0;
   if (valid && isLastWord) {
-    // The sentence is append-only; the guards keep the settlement honest if that ever changes.
-    for (let i = 1; i < st.sentence.length; i++) {
-      const a = st.sentence[i - 1]?.entry; const b = st.sentence[i]?.entry;
-      if (a && b && b.w[0] === a.w[0] && st.sentence[i].who === 'you') settleYou += 4;
-    }
-    if (allit) settleYou += 4;
+    settleYou = alliterationPairs(st.sentence).filter((f) => f.who === 'you').length * 4 + (allit ? 4 : 0);
   }
   const points = valid ? base + bold + (isLastWord ? 10 + settleYou : 0) : 0;
 
@@ -126,9 +123,9 @@ export function forecastChip(st, entry) {
   if (st.turn !== 'you' || st.phase !== 'play' || !st.card) return '';
   const pv = previewFor(st, entry);
   if (!pv.valid) return '';
-  if (st.stealArmed) return pv.denied ? '🛡 FOILS STEAL' : '⚠ STEAL COLLECTS';
+  if (st.stealArmed) return pv.denied ? '🛡 FOIL' : '⚠ COLLECTS';
   if (pv.allit) return '♪ +4 YOURS';
-  return pv.denied ? '🛡 DENIES ECHO' : '⚠ VEX ECHO +4';
+  return pv.denied ? '🛡 DENIES' : '⚠ ECHO +4';
 }
 
 // The word previewed when the player has not chosen one yet: under an armed steal the
