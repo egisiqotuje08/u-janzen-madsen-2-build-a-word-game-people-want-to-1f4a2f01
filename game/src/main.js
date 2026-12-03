@@ -1,6 +1,6 @@
 // main.js — boots LAST WORD: reads ?seed= / ?shot=, wires input to the round engine,
 // runs the turn timer, gives VEX its delayed reply, and re-renders after every change.
-import { newMatch, playerPlay, vexPlay, tick } from './round.js';
+import { newMatch, playerPlay, vexPlay, tick, nextRound } from './round.js';
 import { render, floatScore } from './render.js';
 import { bindInput } from './input.js';
 import { sfx } from './audio.js';
@@ -33,6 +33,7 @@ const inputCtl = bindInput(st, {
     if (st.phase === 'play' && st.turn === 'vex') {
       setTimeout(() => { vexPlay(st); sfx('vex'); render(st); afterVex(); }, 900);
     }
+    if (st.phase === 'seal') sfx('great');
     if (st.phase === 'end') sfx('fanfare');
   },
   onUnknown(raw) {
@@ -48,14 +49,29 @@ const inputCtl = bindInput(st, {
 function afterVex() {
   if (st.stealNote) sfx('steal');
   if (st.phase === 'end') { sfx('fanfare'); return; }
+  if (st.phase === 'seal') { sfx('great'); return; }
   // A round VEX finished can hand VEX the first move of the next round — keep the chain going.
   if (st.turn === 'vex') setTimeout(() => { vexPlay(st); sfx('vex'); render(st); afterVex(); }, 900);
+}
+
+// The SEAL holds the finished sentence for a beat, then the next round opens.
+let sealSince = 0;
+function advanceSeal(now) {
+  if (st.phase !== 'seal') { sealSince = 0; return; }
+  if (!sealSince) sealSince = now;
+  if (now - sealSince >= 2800) {
+    sealSince = 0;
+    nextRound(st);
+    sfx('flip'); render(st);
+    if (st.turn === 'vex') setTimeout(() => { vexPlay(st); sfx('vex'); render(st); afterVex(); }, 900);
+  }
 }
 
 // Turn timer: ticks only on the player's turn, never in screenshot mode.
 let last = performance.now();
 function loop(now) {
   const dt = (now - last) / 1000; last = now;
+  if (!shot) advanceSeal(now);
   if (!shot && st.phase === 'play' && st.turn === 'you') {
     const strikesBefore = st.strikes;
     tick(st, dt);

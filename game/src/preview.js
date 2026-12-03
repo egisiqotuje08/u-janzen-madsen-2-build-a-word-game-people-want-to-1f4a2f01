@@ -5,7 +5,7 @@
 import { SLOTS, WORDS, glueFor } from './wordbank.js';
 import { validate } from './constraints.js';
 import { currentSlot, ctxOf } from './round.js';
-import { scoreFor, boldBonus, alliterationPairs } from './score.js';
+import { scoreFor, boldBonus, alliterationPairs, callbackFor, callbackPts, boldOrCallback } from './score.js';
 
 // How many words for VEX's next slot start with letter L, once `entry` itself is spent?
 // Zero means the echo is denied: VEX cannot bank alliteration, and an armed steal dies.
@@ -53,13 +53,18 @@ export function previewFor(st, entry) {
   // On the last word the round ends at once, so the alliteration settlement (+4 per
   // same-letter pair the player owns, including this word's pair) lands in the same
   // score jump — the quote includes it so the number on screen is the number awarded.
-  const bold = valid ? boldBonus(st.tiles, slot, st.card, ctx, st.streak + 1, entry) : 0;
+  // Clause 2 answers clause 1: the callback is priced into the same TOTAL, so the
+  // sentence's meaning carries a number the player can weigh against bold and foil.
+  // An answering word cannot be the BOLD PICK (boldOrCallback) — greed or meaning.
+  const cb = valid ? callbackFor(st.sentence, entry, st.claimedThemes) : null;
+  const cbPts = callbackPts(cb, st.cbCount.you);
+  const bold = boldOrCallback(valid ? boldBonus(st.tiles, slot, st.card, ctx, st.streak + 1, entry) : 0, cb);
   const base = valid ? scoreFor(entry, st.card, st.streak) : 0;
   let settleYou = 0;
   if (valid && isLastWord) {
     settleYou = alliterationPairs(st.sentence).filter((f) => f.who === 'you').length * 4 + (allit ? 4 : 0);
   }
-  const points = valid ? base + bold + (isLastWord ? 10 + settleYou : 0) : 0;
+  const points = valid ? base + bold + cbPts + (isLastWord ? 10 + settleYou : 0) : 0;
 
   // VEX consequence, in the same order playerPlay resolves it: armed steal first
   // (foil on denial, collect otherwise), then a fresh BOLD charge on top.
@@ -77,7 +82,7 @@ export function previewFor(st, entry) {
     if (charge >= 2) armedAfter = true;
     if (kind === 'sets') kind = 'bold';
   }
-  if (valid && kind === 'sets') kind = denied ? 'denies' : (allit ? 'allit' : 'sets');
+  if (valid && kind === 'sets') kind = denied ? 'denies' : (cb ? 'callback' : (allit ? 'allit' : 'sets'));
   if (!valid) kind = 'illegal';
 
   // One compact line: points, rule ticks, and the priced VEX consequence.
@@ -89,6 +94,7 @@ export function previewFor(st, entry) {
     // TOTAL is the whole award; every amount after it is marked as included, never added on.
     const bits = [`TOTAL +${points}`, `✓ ${slot.label}`, `✓ ${st.card.text}`];
     if (bold) bits.push(`incl. ★ BOLD +${bold}`);
+    if (cb) bits.push(`incl. ⟲ CALLBACK +6 · ${cb.theme} answers ${cb.answers}${cbPts > 6 ? ' · incl. STORY +8, second callback' : ''} · answering words never bold — no charge`);
     if (isLastWord) bits.push('incl. LAST WORD +10');
     if (isLastWord && settleYou) bits.push(`incl. ♪ alliteration settles +${settleYou}`);
     else if (allit) bits.push('♪ +4 alliteration banked');
@@ -110,7 +116,7 @@ export function previewFor(st, entry) {
   }
 
   return {
-    entry, valid, ticks, points, base, bold, settleYou, allit, denied, isLastWord,
+    entry, valid, ticks, points, base, bold, cb, cbPts, settleYou, allit, denied, isLastWord,
     kind, collectAmt, chargeAfter: charge, armedAfter,
     before: sentenceParts(st, entry, false),
     after: sentenceParts(st, entry, true),
@@ -119,11 +125,14 @@ export function previewFor(st, entry) {
 }
 
 // The small chip on each tile: the two-turn forecast, priced by the same preview logic.
+// Priority: the armed-steal fork first, then the callback (points now, meaning now),
+// then banked alliteration, then the letter denial.
 export function forecastChip(st, entry) {
   if (st.turn !== 'you' || st.phase !== 'play' || !st.card) return '';
   const pv = previewFor(st, entry);
   if (!pv.valid) return '';
   if (st.stealArmed) return pv.denied ? '🛡 FOIL' : '⚠ COLLECTS';
+  if (pv.cb) return pv.cbPts > 6 ? '⟲ STORY +14' : '⟲ CALLBACK +6';
   if (pv.allit) return '♪ +4 YOURS';
   return pv.denied ? '🛡 DENIES' : '⚠ ECHO +4';
 }

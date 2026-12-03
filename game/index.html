@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LAST WORD — 5 Rounds · 24 Trap Cards · 1 Rival Steals Your Streak</title>
+<title>LAST WORD — First to 2 Rounds · 24 Trap Cards · 1 Rival Steals Your Streak</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23ffc93c'/%3E%3Ctext x='16' y='23' font-size='18' font-weight='900' text-anchor='middle' fill='%23231400'%3EL%3C/text%3E%3C/svg%3E">
 <style>
   :root{
@@ -36,9 +36,9 @@
   .panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:2px solid var(--line);border-radius:16px;padding:10px 12px}
   .panel h2{margin:0 0 6px;font-size:13px;letter-spacing:2px;color:var(--gold)}
   /* how to */
-  #howto{font-size:14.5px;line-height:1.5}
-  #howto ol{margin:4px 0 8px;padding-left:19px}
-  #howto li{margin:5px 0}
+  #howto{font-size:13px;line-height:1.42}
+  #howto ol{margin:3px 0 6px;padding-left:18px}
+  #howto li{margin:4px 0}
   #howto .twist{background:#2a2f63;border:1px dashed var(--gold);border-radius:10px;padding:6px 8px;font-weight:700}
   #howto .keys{color:var(--muted);font-size:12px;margin-top:6px}
   kbd{background:#0d1026;border:1px solid var(--line);border-bottom-width:3px;border-radius:5px;padding:0 5px;font-family:inherit;font-weight:800;color:var(--paper)}
@@ -53,6 +53,10 @@
   .slotword.you{background:#0c3b2e;color:var(--teal);border:2px solid var(--teal-d)}
   .slotword.vex{background:#3d0f24;color:var(--pink);border:2px solid var(--pink-d)}
   .slotword.allit{box-shadow:0 4px 0 var(--gold)}
+  .slotword.cb{outline:2px solid var(--gold);outline-offset:1px}
+  .pv-cb{border-bottom:3px solid var(--gold)}
+  .pipside{font-size:11px;font-weight:900;letter-spacing:.5px}
+  .pipside.you{color:var(--teal)} .pipside.vex{color:var(--pink)}
   .slotghost{font-size:11px;font-weight:900;letter-spacing:1px;color:#8b93cc;border:2px dashed #4a51a0;border-radius:10px;padding:5px 7px;text-align:center}
   .slotghost.next{color:#0d1026;background:var(--gold);border-color:var(--gold2);animation:pulse 1s infinite alternate}
   @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.07)}}
@@ -148,7 +152,7 @@
   <header>
     <div>
       <h1><span class="lw">LAST WORD</span></h1>
-      <div class="tagline"><b>5 ROUNDS</b> · <b>24 TRAP CARDS</b> · <b>1 RIVAL STEALS YOUR STREAK</b> — a sentence duel vs VEX</div>
+      <div class="tagline"><b>FIRST TO 2 ROUNDS</b> · <b>24 TRAP CARDS</b> · <b>1 RIVAL STEALS YOUR STREAK</b> — a sentence duel vs VEX</div>
     </div>
     <div id="hud">
       <div class="scorebox you"><div class="who">YOU</div><div class="pts" id="youScore">0</div></div>
@@ -160,14 +164,14 @@
     <section class="panel" id="howto">
       <h2>HOW TO PLAY</h2>
       <ol>
-        <li>Build <b>one sentence</b> with VEX — one word each turn. <b>Most points after 5 rounds wins.</b></li>
+        <li>Build <b>one sentence</b> with VEX — one word each turn. <b>Win 2 rounds to take the match.</b></li>
         <li>Fit the glowing slot (<b>WHO · DOES · WHAT…</b>) + the gold <b>TRAP CARD</b>. <b>Hover a word to preview the sentence — click to play it.</b></li>
         <li>Longest legal word = <b>★ BOLD PICK</b> (bonus grows with your streak) — but it feeds VEX's <b>STEAL CHARGE</b>. At 2 the steal is <b>ARMED</b>: foil it with a word VEX can't echo.</li>
-        <li><b>Anti-bold cards</b> pay shorter words more. Same-letter neighbours bank <b>♪ +4</b>. The <b>10th word</b> earns <b>+10 LAST WORD</b>.</li>
-        <li>Every pick explains itself. <b>3 mistakes = round lost.</b></li>
+        <li><b>Clause 2 answers clause 1:</b> a word sharing clause 1's world (sea, magic, royal…) earns <b>⟲ CALLBACK +6</b> — each theme pays once, so race VEX for it. Two callbacks = <b>STORY +8</b>. Answering words never bold: <b>greed or meaning, never both.</b></li>
+        <li><b>Anti-bold cards</b> pay shorter words more. Same-letter neighbours bank <b>♪ +4</b>. The <b>10th word</b> earns <b>+10 LAST WORD</b>. <b>3 mistakes = round lost.</b></li>
       </ol>
-      <div class="twist">THE TWIST: fight over the next word of a shared sentence — the rule changes every turn, and greed feeds the thief.</div>
-      <div class="keys">Keys <kbd>1</kbd>–<kbd>6</kbd> preview, press again to play — or type a word. 5 rounds win the match.</div>
+      <div class="twist">THE TWIST: fight over the next word of a shared sentence — greed feeds the thief, and the second clause answers the first.</div>
+      <div class="keys">Keys <kbd>1</kbd>–<kbd>6</kbd> preview, press again to play — or type a word. First to 2 rounds wins; level rounds go to points, then sudden death.</div>
     </section>
     <section id="stage">
       <div id="sentenceWrap">

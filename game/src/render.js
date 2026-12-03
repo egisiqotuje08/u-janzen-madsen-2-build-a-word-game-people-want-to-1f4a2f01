@@ -13,8 +13,9 @@ let lastSentenceLen = -1;
 export function render(st) {
   $('youScore').textContent = st.youScore;
   $('vexScore').textContent = st.vexScore;
-  $('roundLabel').textContent = `${Math.min(st.round, 5)} / 5`;
-  $('roundPips').innerHTML = [0, 1, 2, 3, 4].map((i) => `<span class="pip ${st.roundResults[i] || ''}"></span>`).join('');
+  $('roundLabel').textContent = st.round >= 4 ? 'SUDDEN DEATH' : `ROUND ${st.round} · FIRST TO 2`;
+  const pips = (n) => '●'.repeat(Math.min(n, 2)) + '○'.repeat(Math.max(0, 2 - n));
+  $('roundPips').innerHTML = `<span class="pipside you">YOU ${pips(st.roundWins.you)}</span> <span class="pipside vex">VEX ${pips(st.roundWins.vex)}</span>`;
   $('sentenceGoal').textContent = st.slotIdx === 9 && st.phase === 'play'
     ? '9 / 10 WORDS · NEXT WORD = LAST WORD +10'
     : `${st.sentence.length} / 10 WORDS`;
@@ -24,9 +25,10 @@ export function render(st) {
   SLOTS.forEach((slot, i) => {
     const placed = st.sentence[i];
     if (slot.glueBefore) parts.push(`<span class="glue">${glueFor(slot, placed ? placed.entry.w : '')}</span>`);
-    // Alliteration pairs wear a gold underline: the second word's owner banks +4 at round end.
+    // Alliteration pairs wear a gold underline (+4 at round end); CALLBACK words wear a
+    // gold ring and ⟲ — clause 2 visibly answering clause 1's world.
     const allit = placed && i > 0 && st.sentence[i - 1] && placed.entry.w[0] === st.sentence[i - 1].entry.w[0];
-    if (placed) parts.push(`<span class="slotword ${placed.who}${allit ? ' allit' : ''}${i === st.sentence.length - 1 && st.sentence.length !== lastSentenceLen ? ' pop' : ''}">${placed.entry.w}${allit ? ' ♪' : ''}</span>`);
+    if (placed) parts.push(`<span class="slotword ${placed.who}${allit ? ' allit' : ''}${placed.cb ? ' cb' : ''}${i === st.sentence.length - 1 && st.sentence.length !== lastSentenceLen ? ' pop' : ''}">${placed.entry.w}${placed.cb ? ' ⟲' : ''}${allit ? ' ♪' : ''}</span>`);
     else parts.push(`<span class="slotghost${i === st.slotIdx && st.phase === 'play' ? ' next' : ''}">${slot.label}</span>`);
   });
   parts.push('<span class="glue">.</span>');
@@ -46,9 +48,10 @@ export function render(st) {
   // Turn + timer + streak.
   const tw = $('turnWho');
   if (st.phase === 'end') { tw.textContent = 'MATCH OVER'; tw.className = 'you'; }
+  else if (st.phase === 'seal') { tw.textContent = 'ROUND SEALED'; tw.className = 'you'; }
   else if (st.turn === 'you') { tw.textContent = `YOUR TURN — ${currentSlot(st).label}`; tw.className = 'you'; }
   else { tw.textContent = 'VEX IS WRITING…'; tw.className = 'vex'; }
-  const cfgTime = [25, 22, 20, 18, 16][st.round - 1] || 25;
+  const cfgTime = [25, 20, 16, 16][Math.min(st.round, 4) - 1] || 25;
   $('timerfill').style.width = `${Math.max(0, (st.timeLeft / cfgTime) * 100)}%`;
   $('streakline').textContent = st.stealArmed
     ? `⚠ STEAL ARMED — VEX steals after your next word unless you DENY its echo (play a letter it can't echo)!`
@@ -84,6 +87,21 @@ export function render(st) {
     pvEl.innerHTML = `<div class="pv-head"><span>THE SENTENCE SO FAR</span></div>
       <div class="pv-line pv-after">${st.sentence.map((s) => `${s.slot.glueBefore ? `<span class="pv-glue">${glueFor(s.slot, s.entry.w)}</span> ` : ''}<span class="pv-${s.who}">${s.entry.w}</span>`).join(' ')} <span class="pv-glue">…</span></div>
       <div class="pv-compact">VEX is writing the next word…</div>`;
+  } else if (st.phase === 'seal' && st.seal) {
+    // The SEAL: the finished sentence stands whole — read it, see who answered whom,
+    // take the round score. The sentence is the trophy, not a recap table.
+    const seal = st.seal;
+    const sealSentence = seal.sentence.map((s) => `${s.slot.glueBefore ? `<span class="pv-glue">${glueFor(s.slot, s.entry.w)}</span> ` : ''}<span class="pv-${s.who}${s.cb ? ' pv-cb' : ''}">${s.entry.w}${s.cb ? ' ⟲' : ''}</span>`).join(' ');
+    const cbText = seal.cbList.length
+      ? seal.cbList.map((c) => `${c.word} ⟲ answers ${c.answers} (${c.theme}) +${c.pts} ${c.who === 'you' ? 'YOU' : 'VEX'}`).join(' · ')
+      : 'no callbacks — clause 2 never answered clause 1';
+    const verdict = seal.winner === 'draw' ? `ROUND ${seal.round} DRAWN ${seal.roundYou}–${seal.roundVex}`
+      : `${seal.winner === 'you' ? 'YOU TAKE' : 'VEX TAKES'} ROUND ${seal.round} · ${seal.roundYou}–${seal.roundVex}`;
+    pvEl.className = 'good';
+    pvEl.innerHTML = `<div class="pv-head"><span>✦ SEALED — ${verdict}</span><span class="pv-hint">first to 2 rounds</span></div>
+      <div class="pv-line pv-after">${sealSentence} <span class="pv-glue">.</span></div>
+      <div class="pv-compact">CALLBACKS: ${cbText}${seal.pairs.length ? ` · ♪ ${seal.pairs.join(', ')}` : ''}</div>
+      <div class="pv-vexline">Match: YOU ${st.roundWins.you} — ${st.roundWins.vex} VEX · next sentence coming…</div>`;
   } else {
     pvEl.className = '';
     pvEl.innerHTML = '<div class="pv-compact">Match over — read the finished sentence above.</div>';
@@ -113,13 +131,13 @@ export function render(st) {
   const ov = $('overlay');
   if (st.phase === 'end') {
     ov.classList.add('show');
-    const won = st.youScore > st.vexScore;
-    const roundsWon = st.roundResults.filter((r) => r === 'won').length;
-    $('endTitle').textContent = won ? 'YOU WIN THE LAST WORD!' : (st.youScore === st.vexScore ? 'A PERFECT TIE!' : 'VEX TAKES THE LAST WORD');
+    const won = st.matchWinner === 'you';
+    $('endTitle').textContent = won ? 'YOU WIN THE LAST WORD!' : 'VEX TAKES THE LAST WORD';
     $('endSentence').textContent = '“' + (st.bestSentence || sentenceText(st)) + '”';
-    $('endStats').innerHTML = `FINAL SCORE — <b>YOU ${st.youScore}</b> · <b>VEX ${st.vexScore}</b><br>ROUNDS WON <b>${roundsWon}/5</b> · BEST STREAK <b>×${st.bestStreak}</b> · WORDS PLAYED <b>${st.wordsPlayed}</b>`;
+    $('endStats').innerHTML = `ROUNDS — <b>YOU ${st.roundWins.you}</b> · <b>VEX ${st.roundWins.vex}</b> (first to 2) · POINTS <b>YOU ${st.youScore}</b> · <b>VEX ${st.vexScore}</b><br>BEST STREAK <b>×${st.bestStreak}</b> · WORDS PLAYED <b>${st.wordsPlayed}</b>`;
     const pairList = st.allitPairs.length ? st.allitPairs.slice(0, 6).join(' · ') + (st.allitPairs.length > 6 ? ` · +${st.allitPairs.length - 6} more` : '') : 'none — start neighbours with the same letter next match';
-    $('endAllit').innerHTML = `ALLITERATION BONUS — <b>YOU +${st.allitYou}</b> · <b>VEX +${st.allitVex}</b> (+4 per same-letter pair)<br>${pairList}<br>LAST WORD BONUS — <b>YOU +${st.lastWordYou * 10}</b> · <b>VEX +${st.lastWordVex * 10}</b> (+10 for landing the 10th word)`;
+    const cbList = st.bestCallbacks.length ? st.bestCallbacks.map((c) => `${c.word} ⟲ ${c.answers} (${c.theme}) ${c.who === 'you' ? 'YOU' : 'VEX'}`).join(' · ') : 'none in the best sentence';
+    $('endAllit').innerHTML = `CALLBACK BONUS — <b>YOU +${st.cbPts.you}</b> · <b>VEX +${st.cbPts.vex}</b> (clause 2 answers clause 1: +6, second = STORY +8)<br>${cbList}<br>ALLITERATION BONUS — <b>YOU +${st.allitYou}</b> · <b>VEX +${st.allitVex}</b> (+4 per same-letter pair)<br>${pairList}<br>LAST WORD BONUS — <b>YOU +${st.lastWordYou * 10}</b> · <b>VEX +${st.lastWordVex * 10}</b> (+10 for landing the 10th word)`;
   } else ov.classList.remove('show');
 
   $('status').textContent = `Round ${st.round}. You ${st.youScore}, VEX ${st.vexScore}. ${st.feedback ? st.feedback.html.replace(/<[^>]+>/g, '') : ''}`;

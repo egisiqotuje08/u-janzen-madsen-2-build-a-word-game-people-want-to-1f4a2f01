@@ -1,7 +1,44 @@
 // score.js — every point in the game, computed in one place: word score, the BOLD PICK
-// bonus, and the alliteration settlement. Pure functions of (entry, card, tiles, slot,
-// context, streak) so round.js can award points and preview.js can quote the same numbers.
+// bonus, the CALLBACK/STORY sentence-meaning bonuses, and the alliteration settlement.
+// Pure functions of (entry, card, tiles, slot, context, streak) so round.js can award
+// points and preview.js can quote the same numbers.
 import { validate } from './constraints.js';
+
+// The sentence has a world: every word carries theme tags (sea, magic, royal…). Clause 2
+// ANSWERS clause 1 — a clause-2 word sharing a theme with any clause-1 word earns a
+// CALLBACK. Each theme pays once per sentence, so the two authors race for it; a player's
+// second callback completes the STORY. Meaning is a scoring axis, not decoration.
+export const THEMES = ['sea', 'magic', 'royal', 'beast', 'sky', 'food', 'music', 'light', 'machine', 'art'];
+export const CALLBACK_PTS = 6;
+export const STORY_PTS = 8;
+
+export function themesOf(entry) { return entry.cats.filter((c) => THEMES.includes(c)); }
+
+// The callback `entry` would earn if played now, or null. Clause 1 is sentence[0..4];
+// only clause-2 slots (sentence already holds 5+ words) can answer it. One theme per
+// word: the first of its themes that clause 1 carries and nobody has claimed yet.
+export function callbackFor(sentence, entry, claimedThemes) {
+  if (sentence.length < 5) return null;
+  const clause1 = sentence.slice(0, 5);
+  for (const theme of themesOf(entry)) {
+    if (claimedThemes.has(theme)) continue;
+    const answers = clause1.find((s) => themesOf(s.entry).includes(theme));
+    if (answers) return { theme, answers: answers.entry.w };
+  }
+  return null;
+}
+
+// Points a callback pays its player: CALLBACK_PTS, plus STORY_PTS when it is that
+// player's second callback of the sentence (callbacks already owned = cbCount).
+export function callbackPts(cb, cbCount) {
+  return cb ? CALLBACK_PTS + (cbCount === 1 ? STORY_PTS : 0) : 0;
+}
+
+// Greed and meaning do not stack: a word that ANSWERS clause 1 cannot also be the BOLD
+// PICK. The longest word shouts (bold bonus, feeds the steal); the answering word
+// listens (callback, claims the theme, charges nothing). Every clause-2 turn prices
+// that fork in the preview — the choice is contested, never automatic.
+export function boldOrCallback(bold, cb) { return cb ? 0 : bold; }
 
 // Base word score: length + card value + card bonus + streak (capped at 5 steps).
 export function scoreFor(entry, card, streak) {

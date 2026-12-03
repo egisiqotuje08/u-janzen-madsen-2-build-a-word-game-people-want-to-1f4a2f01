@@ -1,8 +1,9 @@
-// round.js — the match state machine: 5 rounds, alternating turns, tile dealing, strikes,
-// the turn timer, VEX steals, round/match endings. Points live in score.js; rendering elsewhere.
+// round.js — the match state machine: best-of-3 rounds (first to 2 round-wins, sudden
+// death if needed), alternating turns, tile dealing, strikes, the turn timer, VEX steals,
+// the round SEAL, round/match endings. Points live in score.js; rendering elsewhere.
 import { WORDS, SLOTS, byPos, glueFor } from './wordbank.js';
 import { usableCards, validate } from './constraints.js';
-import { scoreFor, boldBonus, alliterationPairs } from './score.js';
+import { scoreFor, boldBonus, alliterationPairs, callbackFor, callbackPts, boldOrCallback } from './score.js';
 import { vexMove, vexLine } from './rival.js';
 
 export function makeRng(seed) {
@@ -11,11 +12,13 @@ export function makeRng(seed) {
 }
 const shuffle = (arr, rng) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
+// Best of 3: rounds escalate fast (timer 25→20→16, VEX tile-steals from round 2), and a
+// fourth config stands by for sudden death. A match is 20–30 decisions, not 50.
 export const ROUND_CFG = [
-  { time: 25, steal: 0, hard: 0 }, { time: 22, steal: 0, hard: 0.15 },
-  { time: 20, steal: 1, hard: 0.3 }, { time: 18, steal: 1, hard: 0.45 },
-  { time: 16, steal: 2, hard: 0.6 },
+  { time: 25, steal: 0, hard: 0 }, { time: 20, steal: 1, hard: 0.3 },
+  { time: 16, steal: 2, hard: 0.6 }, { time: 16, steal: 2, hard: 0.6 },
 ];
+export const cfgOf = (st) => ROUND_CFG[Math.min(st.round, 4) - 1];
 
 export function newMatch(seed) {
   const rng = makeRng(seed);
@@ -27,6 +30,12 @@ export function newMatch(seed) {
     lastMove: null, bestSentence: '', wordsPlayed: 0,
     stealCharge: 0, stealArmed: false, foilNote: '', allitYou: 0, allitVex: 0, allitPairs: [], lastAllit: '',
     lastWordYou: 0, lastWordVex: 0, lastWordNote: '',
+    // Best-of-3 bookkeeping: round-wins decide the match; round points decide each round.
+    roundWins: { you: 0, vex: 0 }, matchWinner: null, matchStrikes: 0,
+    roundStartYou: 0, roundStartVex: 0, seal: null,
+    // CALLBACK state for this sentence: themes already claimed, who answered what.
+    claimedThemes: new Set(), cbList: [], cbCount: { you: 0, vex: 0 },
+    cbPts: { you: 0, vex: 0 }, bestCallbacks: [],
     // The word currently previewed in the sentence theatre (preview.js prices it); null = auto-default.
     previewEntry: null,
   };
@@ -40,7 +49,7 @@ export function ctxOf(st) { return { last: st.sentence.length ? st.sentence[st.s
 function dealCard(st) {
   const slot = currentSlot(st);
   const pool = usableCards(slot, WORDS, ctxOf(st));
-  const cfg = ROUND_CFG[st.round - 1];
+  const cfg = cfgOf(st);
   const hard = pool.filter((c) => c.pts >= 12);
   const src = (hard.length && st.rng() < cfg.hard) ? hard : pool;
   return src[Math.floor(st.rng() * src.length)];
@@ -63,10 +72,10 @@ export function startTurn(st, first = false) {
   st.card = dealCard(st);
   st.tiles = dealTiles(st);
   st.previewEntry = null; // a new turn re-prices from scratch; render auto-previews the default word
-  st.timeLeft = ROUND_CFG[st.round - 1].time;
+  st.timeLeft = cfgOf(st).time;
   st.stealNote = '';
   // VEX steals good tiles before the player's turn from round 3 on.
-  const cfg = ROUND_CFG[st.round - 1];
+  const cfg = cfgOf(st);
   if (st.turn === 'you' && cfg.steal > 0 && !first) {
     const slot = currentSlot(st); const ctx = ctxOf(st);
     // VEX steals the BOLD tile first — the longest legal word — so greed is contested, not automatic.
@@ -89,7 +98,19 @@ export function startTurn(st, first = false) {
 
 function placeWord(st, entry, who) {
   const slot = currentSlot(st);
-  st.sentence.push({ entry, who, slot });
+  // Clause 2 answers clause 1: a word sharing clause 1's world earns a CALLBACK (+6),
+  // and its player's second callback completes the STORY (+8). Each theme pays once per
+  // sentence — whoever answers first claims it, so both authors race for the same themes.
+  const cb = callbackFor(st.sentence, entry, st.claimedThemes);
+  const cbAward = callbackPts(cb, st.cbCount[who]);
+  if (cb) {
+    st.claimedThemes.add(cb.theme);
+    st.cbCount[who]++;
+    st.cbPts[who] += cbAward;
+    if (who === 'you') st.youScore += cbAward; else st.vexScore += cbAward;
+    st.cbList.push({ word: entry.w, theme: cb.theme, answers: cb.answers, who, pts: cbAward });
+  }
+  st.sentence.push({ entry, who, slot, cb });
   st.used.add(entry.w);
   st.wordsPlayed++;
   st.slotIdx++;
@@ -99,6 +120,7 @@ function placeWord(st, entry, who) {
     if (who === 'you') { st.youScore += 10; st.lastWordYou++; } else { st.vexScore += 10; st.lastWordVex++; }
     st.lastWordNote = ` LAST WORD +10 to ${who === 'you' ? 'YOU' : 'VEX'}!`;
   }
+  return { cb, cbAward };
 }
 
 function sentenceText(st) {
@@ -116,18 +138,59 @@ function alliteration(st) {
   return pairs;
 }
 
-function endRound(st, won, reason) {
+// Round end: alliteration settles, round points name the round winner, and the finished
+// sentence is SEALED — shown whole with its callbacks while the match score breathes.
+// Best of 3: first to 2 round-wins takes the match; level round-wins after round 3 go
+// to total points, then to a sudden-death sentence; sudden death ties break on fewer
+// player mistakes, then the challenger holds the pen (stated in the how-to).
+function endRound(st, reason, forfeit = false) {
   const pairs = alliteration(st);
   st.lastAllit = pairs.length ? ` Alliteration: ${pairs.join(', ')} (+4 each).` : ' No alliteration pairs this round.';
-  st.roundResults.push(won ? 'won' : 'lost');
+  const roundYou = st.youScore - st.roundStartYou;
+  const roundVex = st.vexScore - st.roundStartVex;
+  const winner = forfeit ? 'vex' : (roundYou > roundVex ? 'you' : (roundVex > roundYou ? 'vex' : 'draw'));
+  if (winner !== 'draw') st.roundWins[winner]++;
+  st.roundResults.push(winner === 'you' ? 'won' : (winner === 'vex' ? 'lost' : 'draw'));
   const text = sentenceText(st);
-  if (text.length > st.bestSentence.length) st.bestSentence = text;
-  st.feedback = { kind: won ? 'good' : 'bad', html: reason + (st.lastWordNote || '') + st.lastAllit };
+  if (text.length > st.bestSentence.length) { st.bestSentence = text; st.bestCallbacks = [...st.cbList]; }
+  st.seal = {
+    round: st.round, winner, roundYou, roundVex,
+    sentence: [...st.sentence], cbList: [...st.cbList], pairs,
+  };
+  const sealNote = winner === 'draw'
+    ? ` Round drawn ${roundYou}–${roundVex}.`
+    : ` ${winner === 'you' ? 'YOU TAKE' : 'VEX TAKES'} ROUND ${st.round} ${roundYou}–${roundVex}.`;
+  st.feedback = { kind: winner === 'you' ? 'good' : 'bad', html: reason + (st.lastWordNote || '') + st.lastAllit + sealNote };
   st.lastWordNote = '';
-  st.bubble = vexLine(won ? 'roundLose' : 'roundWin', st.rng);
-  if (st.round >= 5) { st.phase = 'end'; return; }
-  st.round++; st.slotIdx = 0; st.sentence = []; st.strikes = 0; st.streak = 0;
+  st.bubble = vexLine(winner === 'you' ? 'roundLose' : 'roundWin', st.rng);
+  // Match decision.
+  if (st.roundWins.you >= 2 || st.roundWins.vex >= 2) {
+    st.matchWinner = st.roundWins.you >= 2 ? 'you' : 'vex';
+    st.phase = 'end'; return;
+  }
+  if (st.round >= 4) { // sudden death played: round-wins, then points, then fewer mistakes
+    st.matchWinner = st.roundWins.you !== st.roundWins.vex
+      ? (st.roundWins.you > st.roundWins.vex ? 'you' : 'vex')
+      : (st.youScore !== st.vexScore ? (st.youScore > st.vexScore ? 'you' : 'vex') : 'you');
+    st.phase = 'end'; return;
+  }
+  if (st.round === 3 && st.roundWins.you === st.roundWins.vex && st.youScore !== st.vexScore) {
+    st.matchWinner = st.youScore > st.vexScore ? 'you' : 'vex';
+    st.phase = 'end'; return;
+  }
+  st.phase = 'seal'; // main.js advances to nextRound after a beat (or on click)
+}
+
+// Leave the seal: fresh sentence, fresh themes, scores carried. Sudden death is round 4.
+export function nextRound(st) {
+  if (st.phase !== 'seal') return;
+  st.round++; st.slotIdx = 0; st.sentence = []; st.used = new Set();
+  st.strikes = 0; st.streak = 0; st.stealCharge = 0; st.stealArmed = false;
+  st.claimedThemes = new Set(); st.cbList = []; st.cbCount = { you: 0, vex: 0 };
+  st.roundStartYou = st.youScore; st.roundStartVex = st.vexScore;
+  st.seal = null; st.phase = 'play';
   st.turn = st.round % 2 === 0 ? 'vex' : 'you';
+  st.bubble = st.round >= 4 ? 'Sudden death, darling. One sentence decides it.' : vexLine('start', st.rng);
   startTurn(st);
 }
 
@@ -141,19 +204,23 @@ export function playerPlay(st, entry, viaTile) {
   }
   const v = validate(entry, slot, st.card, ctx);
   if (!v.ok) {
-    st.strikes++; st.streak = 0;
+    st.strikes++; st.matchStrikes++; st.streak = 0;
     const why = v.reasons.map((r) => `${r.ok ? '✓' : '✗'} ${r.text}`).join(' · ');
     st.bubble = vexLine('playerBad', st.rng);
-    if (st.strikes >= 3) { endRound(st, false, `✗ <b>${entry.w}</b> — ${why}. <b>Three mistakes: round lost.</b>`); return; }
+    if (st.strikes >= 3) { endRound(st, `✗ <b>${entry.w}</b> — ${why}. <b>Three mistakes: round lost.</b>`, true); return; }
     st.feedback = { kind: 'bad', html: `✗ <b>${entry.w}</b> — ${why}. Strike ${st.strikes}/3.` };
     st.lastMove = { entry, who: 'you', ok: false, viaTile };
     return;
   }
   st.streak++; st.bestStreak = Math.max(st.bestStreak, st.streak);
-  const bold = boldBonus(st.tiles, slot, st.card, ctx, st.streak, entry);
+  // An answering word cannot be the BOLD PICK: meaning and greed never stack.
+  const bold = boldOrCallback(
+    boldBonus(st.tiles, slot, st.card, ctx, st.streak, entry),
+    callbackFor(st.sentence, entry, st.claimedThemes),
+  );
   const pts = scoreFor(entry, st.card, st.streak - 1) + bold;
   st.youScore += pts;
-  placeWord(st, entry, 'you');
+  const { cb, cbAward } = placeWord(st, entry, 'you');
   // Two-turn letter contest: your word's first letter is the echo VEX wants next turn.
   // If no word for VEX's slot starts with it, the echo is DENIED before VEX even moves.
   const nextSlot = SLOTS[st.slotIdx];
@@ -196,16 +263,20 @@ export function playerPlay(st, entry, viaTile) {
     chargeNote += ' · anti-bold card: no BOLD PICK, no charge — lean wins';
   }
   if (ctx.last && entry.w[0] === ctx.last.w[0]) chargeNote += ' · ♪ alliteration banked: +4 for YOU at round end';
+  if (cb) {
+    chargeNote += ` · ⟲ CALLBACK +${cbAward > 6 ? '6' : cbAward}: ${cb.theme} answers ${cb.answers}${cbAward > 6 ? ` · STORY +8 — your second callback completes the sentence's world` : ''}`;
+    if (!st.foilNote) st.bubble = vexLine('callbackYou', st.rng);
+  }
   if (nextSlot) {
     chargeNote += denied
       ? ` · 🛡 DENIED: no ${L}-word fits VEX's next slot — its alliteration echo is blocked`
       : ` · ⚠ You set ${L}: VEX can bank +4 by echoing it next turn`;
   }
   const why = v.reasons.map((r) => `✓ ${r.text}`).join(' · ') + chargeNote;
-  st.feedback = { kind: 'good', html: `✓ <b>${entry.w}</b> — ${why}.`, score: pts };
-  if (!st.foilNote) st.bubble = vexLine(pts >= 30 ? 'playerGreat' : 'playerGood', st.rng);
-  st.lastMove = { entry, who: 'you', ok: true, pts };
-  if (st.slotIdx >= SLOTS.length) { endRound(st, true, `✓ Sentence complete! Round ${st.round} finished.`); return; }
+  st.feedback = { kind: 'good', html: `✓ <b>${entry.w}</b> — ${why}.`, score: pts + cbAward };
+  if (!st.foilNote && !cb) st.bubble = vexLine(pts >= 30 ? 'playerGreat' : 'playerGood', st.rng);
+  st.lastMove = { entry, who: 'you', ok: true, pts: pts + cbAward };
+  if (st.slotIdx >= SLOTS.length) { endRound(st, `✓ Sentence complete! Round ${st.round} finished.`); return; }
   st.turn = 'vex';
   startTurn(st);
   if (st.foilNote) st.stealNote = st.foilNote.replace(/<[^>]+>/g, '').trim();
@@ -218,7 +289,10 @@ export function vexPlay(st) {
   if (st.phase !== 'play' || st.turn !== 'vex') return;
   const stealMsg = st.foilNote || '';
   const slot = currentSlot(st); const ctx = ctxOf(st);
-  const tile = vexMove({ slot, card: st.card, ctx, used: st.used, tiles: st.tiles, round: st.round }, st.rng);
+  const tile = vexMove({
+    slot, card: st.card, ctx, used: st.used, tiles: st.tiles, round: st.round,
+    sentence: st.sentence, claimedThemes: st.claimedThemes, cbCountVex: st.cbCount.vex,
+  }, st.rng);
   if (!tile) {
     if (!stealMsg) st.bubble = vexLine('vexStuck', st.rng);
     st.feedback = { kind: 'good', html: `${stealMsg}VEX cannot answer the <b>${st.card.text}</b> card! You steal the turn — play again.` };
@@ -227,23 +301,28 @@ export function vexPlay(st) {
     st.foilNote = '';
     return;
   }
-  // From round 3 VEX contests greed directly: taking the longest legal word earns it +4.
+  // From round 3 VEX contests greed directly: taking the longest legal word earns it +3 —
+  // unless the word answers clause 1: VEX obeys the same greed-or-meaning fork.
   const legalNow = st.tiles.filter((t) => !t.stolen && validate(t.entry, slot, st.card, ctx).ok);
-  const vexBold = st.round >= 4 && legalNow.length > 1 && tile.entry.w.length === Math.max(...legalNow.map((t) => t.entry.w.length)) ? 3 : 0;
+  const vexBold = boldOrCallback(
+    st.round >= 3 && legalNow.length > 1 && tile.entry.w.length === Math.max(...legalNow.map((t) => t.entry.w.length)) ? 3 : 0,
+    callbackFor(st.sentence, tile.entry, st.claimedThemes),
+  );
   const pts = scoreFor(tile.entry, st.card, 0) + vexBold;
   st.vexScore += pts;
   const allitSetup = ctx.last && tile.entry.w[0] === ctx.last.w[0];
-  placeWord(st, tile.entry, 'vex');
+  const { cb, cbAward } = placeWord(st, tile.entry, 'vex');
   // Echo outcome: did VEX bank the letter you set, or did your denial hold?
   let echoNote = '';
   if (allitSetup) echoNote = ` VEX echoed your ${ctx.last.w[0]} — ♪ +4 banked for VEX at round end!`;
   else if (st.setupDenied && st.setupLetter) echoNote = ` 🛡 Denial held: VEX had no ${st.setupLetter}-word to echo — your letter starved its alliteration.`;
   else if (st.setupLetter) echoNote = ` VEX passed on echoing your ${st.setupLetter}.`;
   st.setupLetter = ''; st.setupDenied = false;
-  st.feedback = { kind: 'bad', html: `${stealMsg}VEX played <b>${tile.entry.w}</b> for +${pts}.${vexBold ? ' VEX took the bold word +4!' : ''}${echoNote} Your move — the card flips!` };
-  if (!stealMsg) st.bubble = vexLine('vexGood', st.rng);
-  st.lastMove = { entry: tile.entry, who: 'vex', ok: true, pts };
-  if (st.slotIdx >= SLOTS.length) { endRound(st, st.youScore >= st.vexScore, `Sentence complete! Round ${st.round} finished.`); return; }
+  const cbNote = cb ? ` ⟲ VEX answered ${cb.answers} — CALLBACK +${cbAward} (${cb.theme})${cbAward > 6 ? ', STORY complete' : ''}!` : '';
+  st.feedback = { kind: 'bad', html: `${stealMsg}VEX played <b>${tile.entry.w}</b> for +${pts + cbAward}.${vexBold ? ' VEX took the bold word +3!' : ''}${cbNote}${echoNote} Your move — the card flips!` };
+  if (!stealMsg) st.bubble = vexLine(cb ? 'callbackVex' : 'vexGood', st.rng);
+  st.lastMove = { entry: tile.entry, who: 'vex', ok: true, pts: pts + cbAward };
+  if (st.slotIdx >= SLOTS.length) { endRound(st, `Sentence complete! Round ${st.round} finished.`); return; }
   st.turn = 'you';
   startTurn(st);
   if (stealMsg) st.stealNote = stealMsg.trim();
@@ -254,9 +333,9 @@ export function tick(st, dt) {
   if (st.phase !== 'play' || st.turn !== 'you') return;
   st.timeLeft -= dt;
   if (st.timeLeft <= 0) {
-    st.strikes++; st.streak = 0;
+    st.strikes++; st.matchStrikes++; st.streak = 0;
     st.bubble = vexLine('timeout', st.rng);
-    if (st.strikes >= 3) { endRound(st, false, '⏰ Time ran out three times. <b>Round lost.</b>'); return; }
+    if (st.strikes >= 3) { endRound(st, '⏰ Time ran out three times. <b>Round lost.</b>', true); return; }
     st.feedback = { kind: 'bad', html: `⏰ Too slow! Strike ${st.strikes}/3 — new card, same slot.` };
     startTurn(st);
   }

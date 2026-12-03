@@ -1,6 +1,7 @@
 // rival.js — VEX, the Word Thief: an original rival who plays the same sentence, reacts in
 // dialogue to every move, and (from round 3) steals one of your good tiles before your turn.
 import { validate } from './constraints.js';
+import { callbackFor, callbackPts } from './score.js';
 
 const LINES = {
   start: ['One sentence. Two authors. Only one gets the last word.', 'I have read your handwriting. It will not save you.', 'Shall we write something unforgettable? Mine, mostly.'],
@@ -15,6 +16,8 @@ const LINES = {
   roundWin: ['The sentence bows to me.', 'Another round, another masterpiece. Mine.'],
   roundLose: ['You finished MY sentence better than me?!', 'I demand a rematch. And a recount.'],
   timeout: ['Tick, tock. The sentence waits for no one.', 'Too slow! The word escapes!'],
+  callbackYou: ['You answered my opening?! That theme was MINE.', 'A callback. Ugh. The sentence… coheres.'],
+  callbackVex: ['See? My clause answers yours. Poetry, darling.', 'Callback claimed. The world of this sentence is mine.'],
 };
 const pick = (arr, rng) => arr[Math.floor(rng() * arr.length)];
 
@@ -27,6 +30,7 @@ const PREVIEW_LINES = {
   collect: ['Yes, that one. Feed my steal, darling.', 'A fine word. A finer donation to me.'],
   bold: ['Bold. Greedy. My favourite combination — it charges my steal.', 'The longest word? How generous of you.'],
   denies: ['No word of mine starts with that?! Outrageous.', 'You are starving my alliteration on purpose.'],
+  callback: ['That word answers the opening… I was saving that theme!', 'A callback? In MY sentence? …Fine, it sings.'],
   allit: ['Same letter twice? Showing off for the finale, I see.', '♪ …I heard that. I am stealing that trick.'],
   sets: ['Careful — that letter is an invitation, and I accept.', 'Set it up, darling. I echo beautifully.'],
   illegal: ['That word breaks the card. Please, do play it.', 'The gold card disagrees. So do I. Loudly.'],
@@ -37,17 +41,21 @@ export function vexPreviewLine(kind, entry) {
 }
 
 // VEX picks a legal word for the current slot+card, preferring high scores in later rounds.
-// VEX also hunts alliteration: a word starting with the previous word's letter banks +4 at
-// round end, so VEX is playing the sentence finale too — not just answering the card.
+// VEX also hunts the sentence itself: alliteration (+4 at round end) and CALLBACKS — a
+// clause-2 word answering clause 1's world pays +6 now, +14 as its second callback, and
+// claims the theme before the player can. VEX plays meaning, not just the card.
 // Returns {entry} or null when VEX is stuck (rare, and only on the hardest cards).
 export function vexMove(state, rng) {
-  const { slot, card, ctx, used, tiles, round } = state;
+  const { slot, card, ctx, used, tiles, round, sentence, claimedThemes, cbCountVex } = state;
   const legal = tiles.filter((t) => !t.stolen && !used.has(t.entry.w) && validate(t.entry, slot, card, ctx).ok);
   if (!legal.length) return null;
   const value = (t) => t.entry.w.length + (card.bonus ? card.bonus(t.entry) : 0)
-    + (ctx.last && t.entry.w[0] === ctx.last.w[0] ? 2 : 0);
-  // Early rounds VEX plays loosely; from round 3 it plays the full value game.
-  legal.sort((a, b) => (value(b) - value(a)) * (round >= 3 ? 1 : -0.25) + (rng() - 0.5));
+    + (ctx.last && t.entry.w[0] === ctx.last.w[0] ? 2 : 0)
+    + (sentence ? callbackPts(callbackFor(sentence, t.entry, claimedThemes), cbCountVex) : 0);
+  // Best-of-3 leaves no room for a loose round: VEX plays value from the start,
+  // sharper each round (0.35 → 0.7 → full), so the match is losable and worth winning.
+  const sharp = round >= 3 ? 1 : (round === 2 ? 0.7 : 0.35);
+  legal.sort((a, b) => (value(b) - value(a)) * sharp + (rng() - 0.5));
   // VEX fumbles on the hardest cards sometimes — that is the player's opening.
   if (card.pts >= 14 && rng() < 0.22) return null;
   return legal[0];
