@@ -101,18 +101,18 @@ export function previewFor(st, entry) {
     if (isLastWord && settleYou) bits.push(`♪ settles +${settleYou}`);
     else if (allit) bits.push('♪ +4 banked');
     if (kind === 'foil') {
-      bits.push('🛡 FOILS STEAL — streak kept');
+      bits.push(`🛡 FOILS STEAL — streak ×${newStreak} holds`);
       if (bold) bits.push(`fresh charge ${charge}/2`);
-      else if (cb) bits.push('answering word — no bold, no fresh charge');
+      else if (cb) bits.push('answering: no bold, no charge');
     } else if (kind === 'collect') {
       bits.push(`⚠ STEAL COLLECTS +${collectAmt} · streak ×${newStreak}→×${Math.max(0, newStreak - 2)}`);
       if (bold) bits.push(`fresh charge ${charge}/2`);
-      else if (cb) bits.push('answering word — no bold, no fresh charge');
+      else if (cb) bits.push('answering: no bold, no charge');
     } else {
       if (armedAfter && bold) bits.push('⚠ STEAL ARMED — deny the echo next word');
       else if (bold) bits.push(`⚠ steal charge ${charge}/2`);
       else if (st.card.antiBold) bits.push('lean wins · no charge');
-      else if (cb) bits.push('answering words never bold — no charge');
+      else if (cb) bits.push('answering: never bold, no charge');
       if (denied) bits.push(`🛡 denies VEX's echo`);
       else if (nextSlot) bits.push(`VEX can echo ${entry.w[0]} +4`);
     }
@@ -135,15 +135,17 @@ export function previewFor(st, entry) {
 
 // The small chip on each tile: the two-turn forecast, priced by the same preview logic.
 // Priority: the armed-steal fork first, then the callback (points now, meaning now),
-// then banked alliteration, then the letter denial.
+// then banked alliteration, then the letter denial. Under an armed steal both sides of
+// the fork carry their exact total points, so the choice reads at a glance: the foil's
+// price and the collect's price side by side, no mental arithmetic.
 export function forecastChip(st, entry) {
   if (st.turn !== 'you' || st.phase !== 'play' || !st.card) return '';
   const pv = previewFor(st, entry);
   if (!pv.valid) return '';
-  if (st.stealArmed) return pv.denied ? '🛡 FOIL' : '⚠ COLLECTS';
+  if (st.stealArmed) return pv.denied ? `🛡 FOIL +${pv.points}` : `⚠ COLLECTS +${pv.points}`;
   if (pv.cb) return pv.cbPts > 6 ? '⟲ STORY +14' : '⟲ CALLBACK +6';
   if (pv.allit) return '♪ +4 YOURS';
-  return pv.denied ? '🛡 DENIES' : '⚠ ECHO +4';
+  return pv.denied ? `🛡 DENIES +${pv.points}` : '⚠ ECHO +4';
 }
 
 // The word previewed when the player has not chosen one yet: under an armed steal the

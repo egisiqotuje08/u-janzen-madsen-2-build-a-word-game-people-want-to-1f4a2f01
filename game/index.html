@@ -90,7 +90,7 @@
   .pv-you{color:#0a6b4f} .pv-vex{color:#c2185b}
   .pv-blank{color:#8a5a00;border-bottom:4px dashed #8a5a00;padding:0 4px}
   .pv-new{background:var(--gold);color:#231400;border-radius:9px;padding:1px 10px;font-size:33px;font-weight:900;box-shadow:0 3px 0 #7a4d00}
-  .pv-compact{font-size:15.5px;font-weight:900;color:#23204a;margin-top:4px;line-height:1.32}
+  .pv-compact{font-size:16.5px;font-weight:900;color:#23204a;margin-top:4px;line-height:1.3}
   .pv-vexline{font-size:12.5px;font-weight:800;color:#a1144f;margin-top:2px}
   /* feedback: one short line — the preview carries the pricing now */
   #feedback{border-radius:12px;padding:5px 12px;font-size:14px;font-weight:800;min-height:32px;display:flex;align-items:center;gap:9px;border:2px solid var(--line);background:var(--panel);line-height:1.28}
@@ -106,9 +106,12 @@
   .tile .w{font-size:25px;font-weight:900;letter-spacing:.5px}
   .tile .pos{font-size:10px;font-weight:900;letter-spacing:1.5px;margin-top:2px}
   .tile .key{font-size:10px;color:var(--muted);font-weight:800}
-  .tile .fc{font-size:9.5px;font-weight:900;letter-spacing:.4px;color:var(--gold);background:rgba(255,201,60,.14);border-radius:5px;padding:1px 4px;margin-top:2px}
+  .tile .fc{font-size:10.5px;font-weight:900;letter-spacing:.3px;color:var(--gold);background:rgba(255,201,60,.14);border-radius:5px;padding:1px 4px;margin-top:2px;white-space:nowrap}
   .tile.noun .pos{color:#7cc7ff}.tile.verb .pos{color:var(--teal)}.tile.place .pos{color:#c39bff}.tile.adverb .pos{color:var(--gold)}
-  .tile.stolen{opacity:.35;border-color:var(--pink-d);text-decoration:line-through;cursor:not-allowed}
+  /* VEX's theft bite: a red editorial slash torn across anything the thief has taken —
+     stolen tiles wear it, and the full charge pips echo it below. */
+  .tile.stolen{opacity:.45;border-color:var(--pink-d);cursor:not-allowed;position:relative}
+  .tile.stolen:after{content:"";position:absolute;left:-6%;right:-6%;top:52%;height:5px;background:var(--pink);transform:rotate(-9deg);border-radius:3px;box-shadow:0 0 6px rgba(255,79,139,.8)}
   .tile.stolen .pos{color:var(--pink)}
   .tile.shake{animation:shake .3s}
   @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
@@ -130,7 +133,7 @@
   #chargeLabel{font-size:11px;font-weight:900;letter-spacing:1.5px;color:var(--pink)}
   #chargePips{display:flex;gap:6px;justify-content:center;margin:4px 0 2px}
   .cpip{width:20px;height:20px;border-radius:50%;background:#2c3268;border:2px solid var(--line)}
-  .cpip.full{background:var(--pink);border-color:#ffd7e4;box-shadow:0 0 8px var(--pink)}
+  .cpip.full{background:var(--pink);border-color:#ffd7e4;box-shadow:0 0 8px var(--pink);clip-path:polygon(0 0,100% 0,100% 62%,74% 100%,0 100%)}
   #chargeHint{font-size:11px;font-weight:800;color:#ffd7e4}
   #stealNote{font-size:12px;color:var(--pink);font-weight:800;margin-top:4px;min-height:15px}
   /* end overlay */
