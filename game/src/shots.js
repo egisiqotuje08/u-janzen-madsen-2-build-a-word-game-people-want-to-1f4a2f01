@@ -87,7 +87,7 @@ export function applyShot(st, shot) {
     const cbPv = cbTile ? previewFor(st, cbTile.entry) : null;
     const foilPv = foilTile ? previewFor(st, foilTile.entry) : null;
     const stealAmt = (st.streak + 1) * 2 + 2;
-    st.feedback = { kind: 'bad', html: `⚠ <b>STEAL ARMED</b> — the sentence shows the price. ${cbTile ? cbTile.entry.w : 'CALLBACK'} +${cbPv ? cbPv.points : 0}: ${cbPv && cbPv.cb ? themePhrase(cbPv.cb.theme) : 'the story answers'} (answers ${cbPv && cbPv.cb ? cbPv.cb.answers : 'clause 1'}) but feeds it (+${stealAmt}, streak ×4→×2); <b>${foilTile ? foilTile.entry.w : 'FOIL'} +${foilPv ? foilPv.points : 0}</b> starves it.` };
+    st.feedback = { kind: 'bad', html: `⚠ <b>STEAL ARMED</b> — ${cbTile ? cbTile.entry.w : 'CALLBACK'} +${cbPv ? cbPv.points : 0} (${cbPv && cbPv.cb ? themePhrase(cbPv.cb.theme) : 'the story answers'}) feeds it (+${stealAmt}); <b>${foilTile ? foilTile.entry.w : 'FOIL'} +${foilPv ? foilPv.points : 0}</b> starves it.` };
     st.bubble = 'My steal is armed, darling. Answer your sentence… or starve me.';
     // Theatre: the CALLBACK word is previewed — meaning and price in one reading.
     if (cbTile) st.previewEntry = cbTile.entry;

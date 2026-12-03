@@ -103,9 +103,11 @@ export function previewFor(st, entry) {
     if (kind === 'foil') {
       bits.push('🛡 FOILS STEAL — streak kept');
       if (bold) bits.push(`fresh charge ${charge}/2`);
+      else if (cb) bits.push('answering word — no bold, no fresh charge');
     } else if (kind === 'collect') {
       bits.push(`⚠ STEAL COLLECTS +${collectAmt} · streak ×${newStreak}→×${Math.max(0, newStreak - 2)}`);
       if (bold) bits.push(`fresh charge ${charge}/2`);
+      else if (cb) bits.push('answering word — no bold, no fresh charge');
     } else {
       if (armedAfter && bold) bits.push('⚠ STEAL ARMED — deny the echo next word');
       else if (bold) bits.push(`⚠ steal charge ${charge}/2`);

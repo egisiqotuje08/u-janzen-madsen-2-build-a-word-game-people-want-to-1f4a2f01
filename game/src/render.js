@@ -77,7 +77,7 @@ export function render(st) {
     if (pv) {
       const line = (parts) => parts.map((p) => `<span class="pv-${p.kind}">${p.text}</span>`).join(' ');
       pvEl.className = pv.valid ? 'good' : 'bad';
-      pvEl.innerHTML = `<div class="pv-head"><span>PREVIEW — SAY THE SENTENCE · FILL ${currentSlot(st).label} · OBEY ${st.card.text}${st.card.antiBold ? ' · SHORTER PAYS MORE' : ''}</span><span class="pv-hint">hover to preview · click to play</span></div>
+      pvEl.innerHTML = `<div class="pv-head"><span>SAY THE SENTENCE · ${currentSlot(st).label} · ${st.card.text}${st.card.antiBold ? ' · SHORTER PAYS MORE' : ''}</span><span class="pv-hint">hover to preview · click to play</span></div>
         <div class="pv-line pv-before">${line(pv.before)}</div>
         <div class="pv-line pv-after">${line(pv.after)}</div>
         <div class="pv-compact">${pv.line}</div>
