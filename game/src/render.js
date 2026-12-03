@@ -135,7 +135,7 @@ export function render(st) {
     const won = st.matchWinner === 'you';
     $('endTitle').textContent = won ? 'YOU WIN THE LAST WORD!' : 'VEX TAKES THE LAST WORD';
     $('endSentence').textContent = '“' + (st.bestSentence || sentenceText(st)) + '”';
-    $('endStats').innerHTML = `ROUNDS — <b>YOU ${st.roundWins.you}</b> · <b>VEX ${st.roundWins.vex}</b> (first to 2) · POINTS <b>YOU ${st.youScore}</b> · <b>VEX ${st.vexScore}</b><br>BEST STREAK <b>×${st.bestStreak}</b> · WORDS PLAYED <b>${st.wordsPlayed}</b>`;
+    $('endStats').innerHTML = `ROUNDS — <b>YOU ${st.roundWins.you}</b> · <b>VEX ${st.roundWins.vex}</b> (${st.matchDecidedBy || 'first to 2 rounds'}) · POINTS <b>YOU ${st.youScore}</b> · <b>VEX ${st.vexScore}</b><br>BEST STREAK <b>×${st.bestStreak}</b> · WORDS PLAYED <b>${st.wordsPlayed}</b>`;
     const pairList = st.allitPairs.length ? st.allitPairs.slice(0, 6).join(' · ') + (st.allitPairs.length > 6 ? ` · +${st.allitPairs.length - 6} more` : '') : 'none — start neighbours with the same letter next match';
     const cbList = st.bestCallbacks.length ? st.bestCallbacks.map((c) => `${c.word} ⟲ ${c.answers} (${c.theme}) ${c.who === 'you' ? 'YOU' : 'VEX'}`).join(' · ') : 'none in the best sentence';
     $('endAllit').innerHTML = `CALLBACK BONUS — <b>YOU +${st.cbPts.you}</b> · <b>VEX +${st.cbPts.vex}</b> (clause 2 answers clause 1: +6, second = STORY +8)<br>${cbList}<br>ALLITERATION BONUS — <b>YOU +${st.allitYou}</b> · <b>VEX +${st.allitVex}</b> (+4 per same-letter pair)<br>${pairList}<br>LAST WORD BONUS — <b>YOU +${st.lastWordYou * 10}</b> · <b>VEX +${st.lastWordVex * 10}</b> (+10 for landing the 10th word)`;

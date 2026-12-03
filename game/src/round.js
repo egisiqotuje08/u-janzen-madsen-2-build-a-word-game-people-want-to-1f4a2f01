@@ -163,19 +163,26 @@ function endRound(st, reason, forfeit = false) {
   st.feedback = { kind: winner === 'you' ? 'good' : 'bad', html: reason + (st.lastWordNote || '') + st.lastAllit + sealNote };
   st.lastWordNote = '';
   st.bubble = vexLine(winner === 'you' ? 'roundLose' : 'roundWin', st.rng);
-  // Match decision.
+  // Match decision — one deterministic chain, stated identically on screen: first to 2
+  // round-wins (a tied round is drawn and scores for nobody); level after 3 rounds ->
+  // most points; still level -> one sudden-death sentence, decided by round-wins, then
+  // points, then callback points, then the player.
   if (st.roundWins.you >= 2 || st.roundWins.vex >= 2) {
     st.matchWinner = st.roundWins.you >= 2 ? 'you' : 'vex';
+    st.matchDecidedBy = 'first to 2 rounds';
     st.phase = 'end'; return;
   }
-  if (st.round >= 4) { // sudden death played: round-wins, then points, then fewer mistakes
+  if (st.round >= 4) { // sudden death played: round-wins, then points, then callbacks
     st.matchWinner = st.roundWins.you !== st.roundWins.vex
       ? (st.roundWins.you > st.roundWins.vex ? 'you' : 'vex')
-      : (st.youScore !== st.vexScore ? (st.youScore > st.vexScore ? 'you' : 'vex') : 'you');
+      : (st.youScore !== st.vexScore ? (st.youScore > st.vexScore ? 'you' : 'vex')
+        : (st.cbPts.you !== st.cbPts.vex ? (st.cbPts.you > st.cbPts.vex ? 'you' : 'vex') : 'you'));
+    st.matchDecidedBy = 'sudden death';
     st.phase = 'end'; return;
   }
   if (st.round === 3 && st.roundWins.you === st.roundWins.vex && st.youScore !== st.vexScore) {
     st.matchWinner = st.youScore > st.vexScore ? 'you' : 'vex';
+    st.matchDecidedBy = 'level on rounds — decided on points';
     st.phase = 'end'; return;
   }
   st.phase = 'seal'; // main.js advances to nextRound after a beat (or on click)
