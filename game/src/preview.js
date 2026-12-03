@@ -55,8 +55,10 @@ export function previewFor(st, entry) {
   const base = valid ? scoreFor(entry, st.card, st.streak) : 0;
   let settleYou = 0;
   if (valid && isLastWord) {
+    // The sentence is append-only; the guards keep the settlement honest if that ever changes.
     for (let i = 1; i < st.sentence.length; i++) {
-      if (st.sentence[i].entry.w[0] === st.sentence[i - 1].entry.w[0] && st.sentence[i].who === 'you') settleYou += 4;
+      const a = st.sentence[i - 1]?.entry; const b = st.sentence[i]?.entry;
+      if (a && b && b.w[0] === a.w[0] && st.sentence[i].who === 'you') settleYou += 4;
     }
     if (allit) settleYou += 4;
   }
@@ -85,16 +87,21 @@ export function previewFor(st, entry) {
   let line;
   if (!valid) {
     const failed = ticks.filter((t) => !t.ok).map((t) => t.text).join(' · ');
-    line = `✗ ${entry.w} — ${failed} · playing it costs strike ${st.strikes + 1}/3`;
+    line = `✗ ${entry.w} — ${failed} · ${st.strikes + 1 >= 3 ? 'strike 3/3 — round lost' : `playing it costs strike ${st.strikes + 1}/3`}`;
   } else {
-    const bits = [`+${points}`, `✓ ${slot.label}`, `✓ ${st.card.text}`];
-    if (bold) bits.push(`★ BOLD +${bold}`);
-    if (isLastWord) bits.push('LAST WORD +10');
-    if (isLastWord && settleYou) bits.push(`♪ alliteration settles +${settleYou}`);
+    // TOTAL is the whole award; every amount after it is marked as included, never added on.
+    const bits = [`TOTAL +${points}`, `✓ ${slot.label}`, `✓ ${st.card.text}`];
+    if (bold) bits.push(`incl. ★ BOLD +${bold}`);
+    if (isLastWord) bits.push('incl. LAST WORD +10');
+    if (isLastWord && settleYou) bits.push(`incl. ♪ alliteration settles +${settleYou}`);
     else if (allit) bits.push('♪ +4 alliteration banked');
-    if (kind === 'foil') bits.push(`🛡 FOILS STEAL — no ${entry.w[0]}-word fits VEX's ${nextSlot.label}, streak kept`);
-    else if (kind === 'collect') bits.push(`⚠ STEAL COLLECTS +${collectAmt} to VEX — streak ×${newStreak}→×${Math.max(0, newStreak - 2)}`);
-    else {
+    if (kind === 'foil') {
+      bits.push(`🛡 FOILS STEAL — no ${entry.w[0]}-word fits VEX's ${nextSlot.label}, streak kept`);
+      if (bold) bits.push(`fresh ★ BOLD charge ${charge}/2`);
+    } else if (kind === 'collect') {
+      bits.push(`⚠ STEAL COLLECTS +${collectAmt} to VEX — streak ×${newStreak}→×${Math.max(0, newStreak - 2)}`);
+      if (bold) bits.push(`fresh ★ BOLD charge ${charge}/2`);
+    } else {
       // Charge consequence and echo consequence are separate facts; the line carries both.
       if (armedAfter && bold) bits.push('⚠ STEAL ARMED — VEX collects after your next word unless it denies the echo');
       else if (bold) bits.push(`⚠ VEX steal charge ${charge}/2`);
@@ -131,8 +138,10 @@ export function defaultPreview(st) {
   if (st.phase !== 'play' || st.turn !== 'you') return null;
   const candidates = st.tiles.filter((t) => !t.stolen).map((t) => previewFor(st, t.entry));
   const legal = candidates.filter((p) => p.valid);
-  if (!legal.length) return candidates.length ? candidates[0].entry : null;
+  if (!legal.length) return candidates.length ? candidates[0].entry : (st.tiles[0]?.entry ?? null);
   const pool = st.stealArmed && legal.some((p) => p.denied) ? legal.filter((p) => p.denied) : legal;
-  pool.sort((a, b) => (b.points + (b.allit ? 4 : 0)) - (a.points + (a.allit ? 4 : 0)));
+  // Rank by true value: on the last word the alliteration is already inside points.
+  const value = (p) => p.points + (!p.isLastWord && p.allit ? 4 : 0);
+  pool.sort((a, b) => value(b) - value(a));
   return pool[0].entry;
 }
