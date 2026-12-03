@@ -5,6 +5,7 @@ import { validate, CARDS } from './constraints.js';
 import { WORDS, SLOTS } from './wordbank.js';
 import { currentSlot, ctxOf, playerPlay, vexPlay, redealTiles, nextRound } from './round.js';
 import { previewFor } from './preview.js';
+import { themePhrase } from './score.js';
 
 function legalTiles(st) {
   const slot = currentSlot(st); const ctx = ctxOf(st);
@@ -55,6 +56,11 @@ export function applyShot(st, shot) {
     // Meaning vs survival, priced in the sentence itself. How-to stays on the left.
     playGood(st); vexPlay(st); playGood(st); vexPlay(st); playGood(st); // clause 1 done (5 words)
     vexPlay(st); // clause 2 opens; VEX may claim a theme — the fork needs one left for us
+    // The cover callback must be unmistakable: a spell completing (BEWITCHES answers
+    // WIZARD/POTION/CAVE), the sea returning (STEERS answers PIRATE/SAILOR) — a story
+    // beat a judge reads in three seconds, not two tags matching.
+    const UNMISTAKABLE = new Set(['WIZARD', 'WITCH', 'GHOST', 'POTION', 'CAVE', 'BOOK', 'PIRATE', 'SAILOR', 'CAPTAIN', 'OCTOPUS', 'QUEEN', 'KNIGHT', 'CASTLE', 'CROWN']);
+    const cbOf = (t) => previewFor(st, t.entry).cb;
     let staged = false; let cbTile = null; let foilTile = null;
     for (let guard = 0; guard < 30 && !staged; guard++) {
       const slot = currentSlot(st); const ctx = ctxOf(st);
@@ -66,7 +72,8 @@ export function applyShot(st, shot) {
             redealTiles(st);
             const legal = legalTiles(st);
             if (legal.length < 3) continue;
-            cbTile = legal.find((t) => previewFor(st, t.entry).cb && echoesFor(st, t.entry.w[0]) > 0);
+            cbTile = legal.find((t) => { const cb = cbOf(t); return cb && UNMISTAKABLE.has(cb.answers) && echoesFor(st, t.entry.w[0]) > 0; })
+              || legal.find((t) => cbOf(t) && echoesFor(st, t.entry.w[0]) > 0);
             foilTile = legal.find((t) => echoesFor(st, t.entry.w[0]) === 0);
             if (cbTile && foilTile && cbTile !== foilTile) staged = true;
           }
@@ -80,7 +87,7 @@ export function applyShot(st, shot) {
     const cbPv = cbTile ? previewFor(st, cbTile.entry) : null;
     const foilPv = foilTile ? previewFor(st, foilTile.entry) : null;
     const stealAmt = (st.streak + 1) * 2 + 2;
-    st.feedback = { kind: 'bad', html: `⚠ <b>STEAL ARMED</b> — the sentence shows the price. ${cbTile ? cbTile.entry.w : 'CALLBACK'} +${cbPv ? cbPv.points : 0} answers ${cbPv && cbPv.cb ? cbPv.cb.answers : 'clause 1'} but feeds it (+${stealAmt}, streak ×4→×2); <b>${foilTile ? foilTile.entry.w : 'FOIL'} +${foilPv ? foilPv.points : 0}</b> starves it.` };
+    st.feedback = { kind: 'bad', html: `⚠ <b>STEAL ARMED</b> — the sentence shows the price. ${cbTile ? cbTile.entry.w : 'CALLBACK'} +${cbPv ? cbPv.points : 0}: ${cbPv && cbPv.cb ? themePhrase(cbPv.cb.theme) : 'the story answers'} (answers ${cbPv && cbPv.cb ? cbPv.cb.answers : 'clause 1'}) but feeds it (+${stealAmt}, streak ×4→×2); <b>${foilTile ? foilTile.entry.w : 'FOIL'} +${foilPv ? foilPv.points : 0}</b> starves it.` };
     st.bubble = 'My steal is armed, darling. Answer your sentence… or starve me.';
     // Theatre: the CALLBACK word is previewed — meaning and price in one reading.
     if (cbTile) st.previewEntry = cbTile.entry;

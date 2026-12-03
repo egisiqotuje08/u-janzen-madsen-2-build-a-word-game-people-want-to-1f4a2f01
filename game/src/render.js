@@ -5,6 +5,7 @@ import { SLOTS, glueFor } from './wordbank.js';
 import { currentSlot, sentenceText } from './round.js';
 import { previewFor, forecastChip, defaultPreview } from './preview.js';
 import { vexSvg, vexMood, vexPreviewLine } from './rival.js';
+import { themePhrase } from './score.js';
 
 const $ = (id) => document.getElementById(id);
 let lastCardId = '';
@@ -93,7 +94,7 @@ export function render(st) {
     const seal = st.seal;
     const sealSentence = seal.sentence.map((s) => `${s.slot.glueBefore ? `<span class="pv-glue">${glueFor(s.slot, s.entry.w)}</span> ` : ''}<span class="pv-${s.who}${s.cb ? ' pv-cb' : ''}">${s.entry.w}${s.cb ? ' ⟲' : ''}</span>`).join(' ');
     const cbText = seal.cbList.length
-      ? seal.cbList.map((c) => `${c.word} ⟲ answers ${c.answers} (${c.theme}) +${c.pts} ${c.who === 'you' ? 'YOU' : 'VEX'}`).join(' · ')
+      ? seal.cbList.map((c) => `${c.word} ⟲ ${themePhrase(c.theme)} (${c.answers}) +${c.pts} ${c.who === 'you' ? 'YOU' : 'VEX'}`).join(' · ')
       : 'no callbacks — clause 2 never answered clause 1';
     const verdict = seal.winner === 'draw' ? `ROUND ${seal.round} DRAWN ${seal.roundYou}–${seal.roundVex}`
       : `${seal.winner === 'you' ? 'YOU TAKE' : 'VEX TAKES'} ROUND ${seal.round} · ${seal.roundYou}–${seal.roundVex}`;

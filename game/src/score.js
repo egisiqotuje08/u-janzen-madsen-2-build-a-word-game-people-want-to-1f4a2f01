@@ -12,6 +12,16 @@ export const THEMES = ['sea', 'magic', 'royal', 'beast', 'sky', 'food', 'music',
 export const CALLBACK_PTS = 6;
 export const STORY_PTS = 8;
 
+// A callback is a story beat, not a database join: each theme answers in its own words,
+// so "BEWITCHES answers CAVE" reads as the spell completing, not two labels matching.
+export const THEME_PHRASE = {
+  sea: 'the sea returns', magic: 'the spell completes', royal: 'the court answers',
+  beast: 'the wild answers', sky: 'the sky opens', food: 'the feast grows',
+  music: 'the tune returns', light: 'the light answers', machine: 'the machine wakes',
+  art: 'the picture completes',
+};
+export const themePhrase = (theme) => THEME_PHRASE[theme] || 'the story answers';
+
 export function themesOf(entry) { return entry.cats.filter((c) => THEMES.includes(c)); }
 
 // The callback `entry` would earn if played now, or null. Clause 1 is sentence[0..4];

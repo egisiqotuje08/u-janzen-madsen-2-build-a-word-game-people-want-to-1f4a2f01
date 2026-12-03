@@ -3,7 +3,7 @@
 // the round SEAL, round/match endings. Points live in score.js; rendering elsewhere.
 import { WORDS, SLOTS, byPos, glueFor } from './wordbank.js';
 import { usableCards, validate } from './constraints.js';
-import { scoreFor, boldBonus, alliterationPairs, callbackFor, callbackPts, boldOrCallback } from './score.js';
+import { scoreFor, boldBonus, alliterationPairs, callbackFor, callbackPts, boldOrCallback, themePhrase } from './score.js';
 import { vexMove, vexLine } from './rival.js';
 
 export function makeRng(seed) {
@@ -264,7 +264,7 @@ export function playerPlay(st, entry, viaTile) {
   }
   if (ctx.last && entry.w[0] === ctx.last.w[0]) chargeNote += ' · ♪ alliteration banked: +4 for YOU at round end';
   if (cb) {
-    chargeNote += ` · ⟲ CALLBACK +${cbAward > 6 ? '6' : cbAward}: ${cb.theme} answers ${cb.answers}${cbAward > 6 ? ` · STORY +8 — your second callback completes the sentence's world` : ''}`;
+    chargeNote += ` · ⟲ CALLBACK +6: ${themePhrase(cb.theme)} — ${entry.w} answers ${cb.answers}${cbAward > 6 ? ` · STORY +8 — your second callback completes the sentence's world` : ''}`;
     if (!st.foilNote) st.bubble = vexLine('callbackYou', st.rng);
   }
   if (nextSlot) {
@@ -318,7 +318,7 @@ export function vexPlay(st) {
   else if (st.setupDenied && st.setupLetter) echoNote = ` 🛡 Denial held: VEX had no ${st.setupLetter}-word to echo — your letter starved its alliteration.`;
   else if (st.setupLetter) echoNote = ` VEX passed on echoing your ${st.setupLetter}.`;
   st.setupLetter = ''; st.setupDenied = false;
-  const cbNote = cb ? ` ⟲ VEX answered ${cb.answers} — CALLBACK +${cbAward} (${cb.theme})${cbAward > 6 ? ', STORY complete' : ''}!` : '';
+  const cbNote = cb ? ` ⟲ ${themePhrase(cb.theme)} — VEX's ${tile.entry.w} answered ${cb.answers}, CALLBACK +${cbAward}${cbAward > 6 ? ', STORY complete' : ''}!` : '';
   st.feedback = { kind: 'bad', html: `${stealMsg}VEX played <b>${tile.entry.w}</b> for +${pts + cbAward}.${vexBold ? ' VEX took the bold word +3!' : ''}${cbNote}${echoNote} Your move — the card flips!` };
   if (!stealMsg) st.bubble = vexLine(cb ? 'callbackVex' : 'vexGood', st.rng);
   st.lastMove = { entry: tile.entry, who: 'vex', ok: true, pts: pts + cbAward };

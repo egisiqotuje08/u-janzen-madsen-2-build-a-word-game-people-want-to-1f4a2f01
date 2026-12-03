@@ -5,7 +5,7 @@
 import { SLOTS, WORDS, glueFor } from './wordbank.js';
 import { validate } from './constraints.js';
 import { currentSlot, ctxOf } from './round.js';
-import { scoreFor, boldBonus, alliterationPairs, callbackFor, callbackPts, boldOrCallback } from './score.js';
+import { scoreFor, boldBonus, alliterationPairs, callbackFor, callbackPts, boldOrCallback, themePhrase, themesOf } from './score.js';
 
 // How many words for VEX's next slot start with letter L, once `entry` itself is spent?
 // Zero means the echo is denied: VEX cannot bank alliteration, and an armed steal dies.
@@ -18,16 +18,18 @@ function echoesFor(st, entry) {
   return { nextSlot, echoes };
 }
 
-// Sentence parts for one preview line. kind: glue | you | vex | blank | new.
-// The line reads as prose up to the current slot, then trails off — the future stays unwritten.
-function sentenceParts(st, entry, withNew) {
+// Sentence parts for one preview line. kind: glue | you | vex | blank | new | answered.
+// The line reads as prose up to the current slot, then trails off — the future stays
+// unwritten. When the previewed word answers clause 1, the answered word is marked so
+// the eye sees the thread: this word, answering that one.
+function sentenceParts(st, entry, withNew, cb) {
   const parts = [];
   SLOTS.forEach((slot, i) => {
     if (i > st.slotIdx) return;
     const placed = st.sentence[i];
     const word = placed ? placed.entry.w : (i === st.slotIdx && withNew ? entry.w : '');
     if (slot.glueBefore) parts.push({ text: glueFor(slot, word), kind: 'glue' });
-    if (placed) parts.push({ text: placed.entry.w, kind: placed.who });
+    if (placed) parts.push({ text: placed.entry.w, kind: withNew && cb && placed.entry.w === cb.answers ? 'answered' : placed.who });
     else if (i === st.slotIdx) parts.push(withNew ? { text: entry.w, kind: 'new' } : { text: '______', kind: 'blank' });
   });
   parts.push({ text: '…', kind: 'glue' });
@@ -85,32 +87,37 @@ export function previewFor(st, entry) {
   if (valid && kind === 'sets') kind = denied ? 'denies' : (cb ? 'callback' : (allit ? 'allit' : 'sets'));
   if (!valid) kind = 'illegal';
 
-  // One compact line: points, rule ticks, and the priced VEX consequence.
+  // One compact line, readable in three seconds: TOTAL first (the whole award; every
+  // amount after it is included, never added on), then meaning, then VEX's reply.
   let line;
   if (!valid) {
     const failed = ticks.filter((t) => !t.ok).map((t) => t.text).join(' · ');
     line = `✗ ${entry.w} — ${failed} · ${st.strikes + 1 >= 3 ? 'strike 3/3 — round lost' : `playing it costs strike ${st.strikes + 1}/3`}`;
   } else {
-    // TOTAL is the whole award; every amount after it is marked as included, never added on.
-    const bits = [`TOTAL +${points}`, `✓ ${slot.label}`, `✓ ${st.card.text}`];
-    if (bold) bits.push(`incl. ★ BOLD +${bold}`);
-    if (cb) bits.push(`incl. ⟲ CALLBACK +6 · ${cb.theme} answers ${cb.answers}${cbPts > 6 ? ' · incl. STORY +8, second callback' : ''} · answering words never bold — no charge`);
-    if (isLastWord) bits.push('incl. LAST WORD +10');
-    if (isLastWord && settleYou) bits.push(`incl. ♪ alliteration settles +${settleYou}`);
-    else if (allit) bits.push('♪ +4 alliteration banked');
+    const bits = [`TOTAL +${points}`];
+    if (cb) bits.push(`⟲ +6 ${themePhrase(cb.theme)} — ${entry.w} answers ${cb.answers}${cbPts > 6 ? ' · STORY +8' : ''}`);
+    if (bold) bits.push(`★ BOLD +${bold}`);
+    if (isLastWord) bits.push('LAST WORD +10');
+    if (isLastWord && settleYou) bits.push(`♪ settles +${settleYou}`);
+    else if (allit) bits.push('♪ +4 banked');
     if (kind === 'foil') {
-      bits.push(`🛡 FOILS STEAL — no ${entry.w[0]}-word fits VEX's ${nextSlot.label}, streak kept`);
-      if (bold) bits.push(`fresh ★ BOLD charge ${charge}/2`);
+      bits.push('🛡 FOILS STEAL — streak kept');
+      if (bold) bits.push(`fresh charge ${charge}/2`);
     } else if (kind === 'collect') {
-      bits.push(`⚠ STEAL COLLECTS +${collectAmt} to VEX — streak ×${newStreak}→×${Math.max(0, newStreak - 2)}`);
-      if (bold) bits.push(`fresh ★ BOLD charge ${charge}/2`);
+      bits.push(`⚠ STEAL COLLECTS +${collectAmt} · streak ×${newStreak}→×${Math.max(0, newStreak - 2)}`);
+      if (bold) bits.push(`fresh charge ${charge}/2`);
     } else {
-      // Charge consequence and echo consequence are separate facts; the line carries both.
-      if (armedAfter && bold) bits.push('⚠ STEAL ARMED — VEX collects after your next word unless it denies the echo');
-      else if (bold) bits.push(`⚠ VEX steal charge ${charge}/2`);
+      if (armedAfter && bold) bits.push('⚠ STEAL ARMED — deny the echo next word');
+      else if (bold) bits.push(`⚠ steal charge ${charge}/2`);
       else if (st.card.antiBold) bits.push('lean wins · no charge');
-      if (denied) bits.push(`🛡 DENIES ECHO — no ${entry.w[0]}-word for VEX's ${nextSlot.label}`);
-      else if (nextSlot) bits.push(`⚠ VEX can echo ${entry.w[0]} for +4`);
+      else if (cb) bits.push('answering words never bold — no charge');
+      if (denied) bits.push(`🛡 denies VEX's echo`);
+      else if (nextSlot) bits.push(`VEX can echo ${entry.w[0]} +4`);
+    }
+    // Clause 1 is planting: a themed word now is a callback someone can claim later.
+    if (st.slotIdx < 5) {
+      const planted = themesOf(entry);
+      if (planted.length) bits.push(`plants ${planted.join('/')} — clause 2 can answer +6`);
     }
     line = bits.join(' · ');
   }
@@ -118,8 +125,8 @@ export function previewFor(st, entry) {
   return {
     entry, valid, ticks, points, base, bold, cb, cbPts, settleYou, allit, denied, isLastWord,
     kind, collectAmt, chargeAfter: charge, armedAfter,
-    before: sentenceParts(st, entry, false),
-    after: sentenceParts(st, entry, true),
+    before: sentenceParts(st, entry, false, null),
+    after: sentenceParts(st, entry, true, cb),
     line,
   };
 }

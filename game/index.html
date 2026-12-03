@@ -78,18 +78,20 @@
   #streakline{font-size:13px;font-weight:800;color:var(--gold);margin-top:4px;min-height:17px}
   /* sentence theatre: the previewed word is the hero — before/after lines at reading size,
      one compact priced line beneath, VEX reacting to the word itself */
-  #preview{background:linear-gradient(180deg,#262d66,#14183a);border:3px solid var(--gold);border-radius:16px;padding:6px 14px 7px;box-shadow:0 5px 0 #7a4d00}
+  /* The theatre is a storybook page on a dark stage: parchment, ink, one gold word. */
+  #preview{background:linear-gradient(180deg,#f9efdb,#f1dfbc);border:3px solid var(--gold);border-radius:16px;padding:6px 14px 7px;box-shadow:0 5px 0 #7a4d00;color:#23204a}
   #preview.bad{border-color:var(--pink-d);box-shadow:0 5px 0 #4d0a22}
-  .pv-head{display:flex;justify-content:space-between;font-size:11px;font-weight:900;letter-spacing:2px;color:var(--gold)}
-  .pv-hint{color:var(--muted);letter-spacing:.5px}
+  .pv-head{display:flex;justify-content:space-between;font-size:11px;font-weight:900;letter-spacing:2px;color:#8a5a00}
+  .pv-hint{color:#8a7a52;letter-spacing:.5px}
   .pv-line{font-size:24px;font-weight:800;line-height:1.3;margin-top:2px}
-  .pv-before{color:#8b93cc;font-size:18px}
-  .pv-glue{color:var(--muted);font-weight:700}
-  .pv-you{color:var(--teal)} .pv-vex{color:var(--pink)}
-  .pv-blank{color:var(--gold);border-bottom:4px dashed var(--gold);padding:0 4px}
+  .pv-before{color:#7a7396;font-size:18px}
+  .pv-glue{color:#6b6486;font-weight:700}
+  .pv-answered{border-bottom:4px solid var(--gold);border-radius:4px;padding:0 2px}
+  .pv-you{color:#0a6b4f} .pv-vex{color:#c2185b}
+  .pv-blank{color:#8a5a00;border-bottom:4px dashed #8a5a00;padding:0 4px}
   .pv-new{background:var(--gold);color:#231400;border-radius:9px;padding:1px 10px;font-size:30px;font-weight:900;box-shadow:0 3px 0 #7a4d00}
-  .pv-compact{font-size:15px;font-weight:900;color:var(--paper);margin-top:4px;line-height:1.32}
-  .pv-vexline{font-size:12.5px;font-weight:800;color:#ffb3c9;margin-top:2px}
+  .pv-compact{font-size:15.5px;font-weight:900;color:#23204a;margin-top:4px;line-height:1.32}
+  .pv-vexline{font-size:12.5px;font-weight:800;color:#a1144f;margin-top:2px}
   /* feedback: one short line — the preview carries the pricing now */
   #feedback{border-radius:12px;padding:5px 12px;font-size:14px;font-weight:800;min-height:32px;display:flex;align-items:center;gap:9px;border:2px solid var(--line);background:var(--panel);line-height:1.28}
   #feedback.good{border-color:var(--teal-d);background:#0c2b21;color:#c8ffe9}
@@ -171,7 +173,7 @@
         <li><b>Anti-bold cards</b> pay shorter words more. Same-letter neighbours bank <b>♪ +4</b>. The <b>10th word</b> earns <b>+10 LAST WORD</b>. <b>3 mistakes = round lost.</b></li>
       </ol>
       <div class="twist">THE TWIST: fight over the next word of a shared sentence — greed feeds the thief, and the second clause answers the first.</div>
-      <div class="keys">Keys <kbd>1</kbd>–<kbd>6</kbd> preview, press again to play — or type a word. First to 2 rounds wins; level rounds go to points, then sudden death.</div>
+      <div class="keys">Keys <kbd>1</kbd>–<kbd>6</kbd> preview, again to play — or type. First to 2 rounds; level after 3 → points; still level → sudden death.</div>
     </section>
     <section id="stage">
       <div id="sentenceWrap">
