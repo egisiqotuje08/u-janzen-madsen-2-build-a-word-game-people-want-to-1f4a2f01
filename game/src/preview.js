@@ -101,11 +101,11 @@ export function previewFor(st, entry) {
     if (isLastWord && settleYou) bits.push(`♪ settles +${settleYou}`);
     else if (allit) bits.push('♪ +4 banked');
     if (kind === 'foil') {
-      bits.push(`🛡 FOILS STEAL — streak ×${newStreak} holds`);
+      bits.push(`🛡 FOILS STEAL — no ${entry.w[0]} word for VEX · streak ×${newStreak} holds`);
       if (bold) bits.push(`fresh charge ${charge}/2`);
       else if (cb) bits.push('answering: no bold, no charge');
     } else if (kind === 'collect') {
-      bits.push(`⚠ STEAL COLLECTS +${collectAmt} · streak ×${newStreak}→×${Math.max(0, newStreak - 2)}`);
+      bits.push(`⚠ STEAL COLLECTS +${collectAmt} (VEX echoes ${entry.w[0]}) · streak ×${newStreak}→×${Math.max(0, newStreak - 2)}`);
       if (bold) bits.push(`fresh charge ${charge}/2`);
       else if (cb) bits.push('answering: no bold, no charge');
     } else {
