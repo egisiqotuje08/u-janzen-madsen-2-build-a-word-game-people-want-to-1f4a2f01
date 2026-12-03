@@ -71,7 +71,7 @@ export function applyShot(st, shot) {
       if (!plantTile) { playSmart(st); if (st.turn === 'vex') vexPlay(st); }
     }
     const lastVex = [...st.sentence].reverse().find((s) => s.who === 'vex');
-    st.feedback = { kind: 'good', html: `✓ <b>${lastVex ? lastVex.entry.w : 'WORD'}</b> landed. Your move — plant a world clause 2 can answer.` };
+    st.feedback = { kind: 'good', html: `✓ <b>${lastVex ? lastVex.entry.w : 'WORD'}</b> landed. First turn, one job: plant a world clause 2 can answer — bonuses arrive when they matter. Tap a tile, or type any bank word.` };
     st.bubble = 'One sentence. Two authors. Only one gets the last word.';
     if (plantTile) st.previewEntry = plantTile.entry;
   } else if (shot === 'duel') {
@@ -111,8 +111,12 @@ export function applyShot(st, shot) {
     const cbPv = cbTile ? previewFor(st, cbTile.entry) : null;
     const foilPv = foilTile ? previewFor(st, foilTile.entry) : null;
     const stealAmt = (st.streak + 1) * 2 + 2;
-    // The banner states the moment; the preview line alone carries the prices (no duplication).
-    st.feedback = { kind: 'bad', html: `⚠ <b>STEAL ARMED</b> — this word decides it: feed VEX's steal, or starve it.` };
+    // The banner teaches the echo test with this exact fork as the worked example:
+    // VEX echoes your word's FIRST LETTER on her next turn — a word whose letter leaves
+    // her a legal next word lets the steal collect; a letter with no legal next word foils it.
+    const cbW = cbTile ? cbTile.entry.w : 'BEWITCHES';
+    const foilW = foilTile ? foilTile.entry.w : 'HIDES';
+    st.feedback = { kind: 'bad', html: `⚠ <b>STEAL ARMED</b> — VEX echoes your first letter: <b>${cbW}</b> leaves her a ${cbW[0]} word, she collects · <b>${foilW}</b> leaves her no ${foilW[0]} word — FOIL.` };
     st.bubble = 'My steal is armed, darling. Answer your sentence… or starve me.';
     // Theatre: the CALLBACK word is previewed — meaning and price in one reading.
     if (cbTile) st.previewEntry = cbTile.entry;

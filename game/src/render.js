@@ -99,10 +99,10 @@ export function render(st) {
     const verdict = seal.winner === 'draw' ? `ROUND ${seal.round} DRAWN ${seal.roundYou}–${seal.roundVex}`
       : `${seal.winner === 'you' ? 'YOU TAKE' : 'VEX TAKES'} ROUND ${seal.round} · ${seal.roundYou}–${seal.roundVex}`;
     pvEl.className = 'good';
-    pvEl.innerHTML = `<div class="pv-head"><span>✦ SEALED — ${verdict}</span><span class="pv-hint">first to 2 rounds</span></div>
-      <div class="pv-line pv-after">${sealSentence} <span class="pv-glue">.</span></div>
-      <div class="pv-compact">CALLBACKS: ${cbText}${seal.pairs.length ? ` · ♪ ${seal.pairs.join(', ')}` : ''}</div>
-      <div class="pv-vexline">Match: YOU ${st.roundWins.you} — ${st.roundWins.vex} VEX · next sentence coming…</div>`;
+    pvEl.innerHTML = `<div class="pv-head"><span>✦ SEALED — ${verdict}</span><span class="pv-hint">rounds win the match · level after 3 rounds → points decide</span></div>
+      <div class="pv-line pv-seal-hero">${sealSentence} <span class="pv-glue">.</span></div>
+      <div class="pv-seal-arith">CALLBACKS: ${cbText}${seal.pairs.length ? ` · ♪ ${seal.pairs.join(', ')}` : ''}</div>
+      <div class="pv-vexline">Match rounds: YOU ${st.roundWins.you} — ${st.roundWins.vex} VEX · first to 2 rounds · next sentence coming…</div>`;
   } else {
     pvEl.className = '';
     pvEl.innerHTML = '<div class="pv-compact">Match over — read the finished sentence above.</div>';

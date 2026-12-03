@@ -27,7 +27,11 @@ export function bindInput(st, hooks) {
     else hooks.onPreview(x.t.entry);
   });
 
-  function submitTyped() {
+  // Typed words go through the same gate as tiles: the bank lookup (BY_WORD) knows each
+  // word's part of speech and themes, so an unknown spelling is refused by name, and a
+  // known word is then validated against slot, trap card and used-words by playerPlay —
+  // every refusal names the exact rule that failed, never a silent no.
+  function submitTypedWord() {
     const raw = input.value.trim().toUpperCase();
     if (!raw) return;
     const entry = BY_WORD.get(raw);
@@ -38,8 +42,8 @@ export function bindInput(st, hooks) {
     input.value = '';
     hooks.onWord(entry, null);
   }
-  document.getElementById('playBtn').addEventListener('click', submitTyped);
-  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitTyped(); e.stopPropagation(); });
+  document.getElementById('playBtn').addEventListener('click', submitTypedWord);
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') submitTypedWord(); e.stopPropagation(); });
   // Typing previews: the sentence shows the typed word the moment it is a bank word.
   input.addEventListener('input', () => {
     const entry = BY_WORD.get(input.value.trim().toUpperCase());
