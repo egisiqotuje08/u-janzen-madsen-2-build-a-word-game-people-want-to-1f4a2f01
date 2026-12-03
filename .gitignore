@@ -1,3 +1,9 @@
 out/
 duel*.jsonl
 playtest-log*.txt
+
+# bukti lokal, bukan bagian entry
+duel*-summary.json
+ultratier*.md
+ANALISIS.md
+KANDIDAT.md
