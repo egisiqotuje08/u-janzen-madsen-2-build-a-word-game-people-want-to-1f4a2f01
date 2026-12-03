@@ -51,9 +51,33 @@ function echoesFor(st, L) {
 
 export function applyShot(st, shot) {
   if (shot === 'cover') {
-    // THE HERO FORK, large on the cover: STEAL ARMED in clause 2. One legal word ANSWERS
-    // clause 1 (CALLBACK +6) but its letter feeds the steal; another starves it (FOIL).
-    // Meaning vs survival, priced in the sentence itself. How-to stays on the left.
+    // STAGED ONBOARDING: the first visible move is one guided choice — clause 1 is two
+    // words in, the theatre previews a word that PLANTS a world clause 2 can answer, and
+    // the price line teaches the loop before the steal fork ever appears (shot 2).
+    playGood(st); vexPlay(st); // "The <WHO> <DOES> the ___" — the player's second turn
+    let plantTile = null;
+    for (let guard = 0; guard < 30 && !plantTile; guard++) {
+      const slot = currentSlot(st); const ctx = ctxOf(st);
+      for (const c of CARDS.filter((x) => !x.antiBold && !x.needsLast)) {
+        if (WORDS.filter((x) => x.pos === slot.pos && (!slot.whoOnly || x.who) && !st.used.has(x.w) && c.test(x, ctx)).length < 3) continue;
+        st.card = c;
+        for (let deal = 0; deal < 24 && !plantTile; deal++) {
+          redealTiles(st);
+          // A calm first lesson: the previewed word plants a world without arming the steal.
+          plantTile = legalTiles(st).find((t) => { const pv = previewFor(st, t.entry); return pv.line.includes('plants') && !pv.bold; });
+        }
+        if (plantTile) break;
+      }
+      if (!plantTile) { playSmart(st); if (st.turn === 'vex') vexPlay(st); }
+    }
+    const lastVex = [...st.sentence].reverse().find((s) => s.who === 'vex');
+    st.feedback = { kind: 'good', html: `✓ <b>${lastVex ? lastVex.entry.w : 'WORD'}</b> landed. Your move — plant a world clause 2 can answer.` };
+    st.bubble = 'One sentence. Two authors. Only one gets the last word.';
+    if (plantTile) st.previewEntry = plantTile.entry;
+  } else if (shot === 'duel') {
+    // THE HERO FORK: STEAL ARMED in clause 2. One legal word ANSWERS clause 1
+    // (CALLBACK +6) but its letter feeds the steal; another starves it (FOIL).
+    // Meaning vs survival, priced in the sentence itself.
     playGood(st); vexPlay(st); playGood(st); vexPlay(st); playGood(st); // clause 1 done (5 words)
     vexPlay(st); // clause 2 opens; VEX may claim a theme — the fork needs one left for us
     // The cover callback must be unmistakable: a spell completing (BEWITCHES answers
@@ -92,21 +116,6 @@ export function applyShot(st, shot) {
     st.bubble = 'My steal is armed, darling. Answer your sentence… or starve me.';
     // Theatre: the CALLBACK word is previewed — meaning and price in one reading.
     if (cbTile) st.previewEntry = cbTile.entry;
-  } else if (shot === 'duel') {
-    // Early-game decision: an ANTI-BOLD card (shorter pays more), VEX holding 1 STEAL
-    // CHARGE from an earlier BOLD PICK, the lean word previewed in the sentence.
-    playGood(st); vexPlay(st); playGood(st); vexPlay(st);
-    forceAntiBold(st);
-    playLean(st);
-    const playerFeedback = st.feedback;
-    vexPlay(st);
-    forceAntiBold(st);
-    st.stealCharge = 1;
-    const lastYou = [...st.sentence].reverse().find((s) => s.who === 'you');
-    st.feedback = { kind: 'good', score: playerFeedback.score, html: `✓ <b>${lastYou ? lastYou.entry.w : 'WORD'}</b> landed. VEX answered — your move. Anti-bold card: shorter pays more!` };
-    st.bubble = 'One charge banked, darling. Pick bold again… I dare you.';
-    const leanTiles = legalTiles(st).sort((a, b) => a.entry.w.length - b.entry.w.length);
-    if (leanTiles.length) st.previewEntry = leanTiles[0].entry;
   } else if (shot === 'rival') {
     // THE SEAL: round 1 finished. The sentence stands whole — callbacks listed, round
     // score named, first-to-2 pips live. Staging guarantees a real callback landed:
