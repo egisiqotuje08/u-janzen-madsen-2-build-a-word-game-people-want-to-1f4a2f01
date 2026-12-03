@@ -26,6 +26,8 @@ export function newMatch(seed) {
     lastMove: null, bestSentence: '', wordsPlayed: 0,
     stealCharge: 0, stealArmed: false, foilNote: '', allitYou: 0, allitVex: 0, allitPairs: [], lastAllit: '',
     lastWordYou: 0, lastWordVex: 0, lastWordNote: '',
+    // The word currently previewed in the sentence theatre (preview.js prices it); null = auto-default.
+    previewEntry: null,
   };
   startTurn(st, true);
   return st;
@@ -59,6 +61,7 @@ function dealTiles(st) {
 export function startTurn(st, first = false) {
   st.card = dealCard(st);
   st.tiles = dealTiles(st);
+  st.previewEntry = null; // a new turn re-prices from scratch; render auto-previews the default word
   st.timeLeft = ROUND_CFG[st.round - 1].time;
   st.stealNote = '';
   // VEX steals good tiles before the player's turn from round 3 on.
@@ -77,7 +80,8 @@ export function startTurn(st, first = false) {
   }
 }
 
-function scoreFor(entry, card, streak) {
+// Exported for preview.js: the preview must quote the exact points playerPlay will award.
+export function scoreFor(entry, card, streak) {
   return 10 + entry.w.length + card.pts + (card.bonus ? card.bonus(entry) : 0) + Math.min(streak, 5) * 2;
 }
 
@@ -86,13 +90,15 @@ function scoreFor(entry, card, streak) {
 // your streak. Bold value and steal cost both scale with the streak, so at charge 1/2 neither
 // bolding nor playing safe dominates: the right call depends on streak, length gap and setup.
 // On ANTI-BOLD cards there is no BOLD PICK at all: the card's lean bonus pays shorter words more.
-function boldBonus(st, entry) {
+// streakValue lets preview.js price the bonus with the post-play streak (playerPlay increments
+// the streak before calling this, so the preview passes st.streak + 1 and quotes the same number).
+export function boldBonus(st, entry, streakValue = st.streak) {
   if (st.card && st.card.antiBold) return 0;
   const slot = currentSlot(st); const ctx = ctxOf(st);
   const legal = st.tiles.filter((t) => !t.stolen && validate(t.entry, slot, st.card, ctx).ok);
   if (!legal.length) return 0;
   const longest = Math.max(...legal.map((t) => t.entry.w.length));
-  return entry.w.length === longest && legal.length > 1 ? 5 + st.streak * 2 : 0;
+  return entry.w.length === longest && legal.length > 1 ? 5 + streakValue * 2 : 0;
 }
 
 function placeWord(st, entry, who) {

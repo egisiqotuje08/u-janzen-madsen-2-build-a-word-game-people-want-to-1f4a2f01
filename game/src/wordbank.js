@@ -16,16 +16,16 @@ export const WORDS = [
   W('MOON','noun','sky','oon'), W('SWORD','noun','royal','ord'), W('MAP','noun','sea','ap'), W('CROWN','noun','royal','own'),
   W('BOAT','noun','sea','oat'), W('KEY','noun','magic','ey'), W('STAR','noun','sky','ar'), W('CAKE','noun','food','ake'),
   W('BELL','noun','music','ell'), W('BOOK','noun','magic','ook'), W('LAMP','noun','light','amp'), W('ANCHOR','noun','sea','or'),
-  W('FEATHER','noun','sky','er'), W('POTION','noun','magic','on'), W('SHIELD','noun','royal','ield'), W('HARBOR','noun','sea','or'),
+  W('FEATHER','noun','sky','er'), W('POTION','noun','magic','on'), W('SHIELD','noun','royal','ield'), W('COMPASS','noun','sea','ass'),
   W('COMET','noun','sky','et'), W('PIANO','noun','music','o'), W('MIRROR','noun','magic','or'), W('BRIDGE','noun','place','idge'),
   W('LANTERN','noun','light','ern'), W('TREASURE','noun','sea royal','ure'), W('VIOLIN','noun','music','in'), W('ROCKET','noun','sky machine','et'),
-  // DOES — verbs
-  W('SINGS','verb','music','ings'), W('SAILS','verb','sea','ails'), W('DANCES','verb','music','ances'), W('HIDES','verb','magic','ides'),
+  // DOES — verbs, all transitive: every sentence reads "WHO verbs the WHAT", never "sleeps a bell"
+  W('PLAYS','verb','music','ays'), W('STEERS','verb','sea','eers'), W('TUNES','verb','music','unes'), W('HIDES','verb','magic','ides'),
   W('CHASES','verb','beast','ases'), W('BUILDS','verb','machine','ilds'), W('STEALS','verb','sea','eals'), W('GUARDS','verb','royal','ards'),
-  W('FLIES','verb','sky','ies'), W('SWIMS','verb','sea','ims'), W('WHISPERS','verb','magic','ers'), W('PAINTS','verb','art','aints'),
+  W('CIRCLES','verb','sky','ircles'), W('CROSSES','verb','sea','osses'), W('CHARMS','verb','magic','arms'), W('PAINTS','verb','art','aints'),
   W('COUNTS','verb','royal','ounts'), W('RINGS','verb','music','ings'), W('DIGS','verb','beast','igs'), W('LIGHTS','verb','light','ights'),
-  W('FOLLOWS','verb','magic','ows'), W('OPENS','verb','magic','ens'), W('RIDES','verb','beast','ides'), W('SLEEPS','verb','magic','eeps'),
-  W('MARCHES','verb','royal','arches'), W('GLOWS','verb','light','ows'), W('SPLASHES','verb','sea','ashes'), W('WATCHES','verb','sky','atches'),
+  W('FOLLOWS','verb','magic','ows'), W('OPENS','verb','magic','ens'), W('RIDES','verb','beast','ides'), W('BEWITCHES','verb','magic','itches'),
+  W('SALUTES','verb','royal','utes'), W('SPARKS','verb','light','arks'), W('SOAKS','verb','sea','oaks'), W('WATCHES','verb','sky','atches'),
   // WHERE — places
   W('HARBOR','place','sea','or'), W('CASTLE','place','royal','le'), W('FOREST','place','beast','est'), W('ISLAND','place','sea','and'),
   W('MARKET','place','food','et'), W('TOWER','place','royal sky','er'), W('CAVE','place','beast magic','ave'), W('GARDEN','place','food','en'),

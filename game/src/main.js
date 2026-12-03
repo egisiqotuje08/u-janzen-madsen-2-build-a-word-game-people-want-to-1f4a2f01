@@ -13,6 +13,12 @@ let st = newMatch(seed);
 if (shot) applyShot(st, shot);
 
 const inputCtl = bindInput(st, {
+  onPreview(entry) {
+    if (st.previewEntry && st.previewEntry.w === entry.w) return;
+    st.previewEntry = entry;
+    sfx('flip');
+    render(st);
+  },
   onWord(entry, el) {
     const before = st.youScore;
     playerPlay(st, entry, !!el);

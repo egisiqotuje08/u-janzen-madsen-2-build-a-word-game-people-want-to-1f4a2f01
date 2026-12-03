@@ -14,17 +14,17 @@
   }
   *{box-sizing:border-box}
   html,body{margin:0;height:100%;background:radial-gradient(1200px 700px at 50% -10%,#2a3170 0%,var(--ink) 55%);color:var(--paper);font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;overflow:hidden}
-  #app{height:100%;display:flex;flex-direction:column;padding:10px 14px 12px;gap:8px;max-width:1280px;margin:0 auto}
+  #app{height:100%;display:flex;flex-direction:column;padding:8px 14px 10px;gap:6px;max-width:1280px;margin:0 auto}
   /* header */
   header{display:flex;align-items:center;gap:14px}
-  h1{margin:0;font-size:30px;letter-spacing:1px;line-height:1}
+  h1{margin:0;font-size:26px;letter-spacing:1px;line-height:1}
   h1 .lw{color:var(--gold)}
-  .tagline{font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.6px}
+  .tagline{font-size:12px;color:var(--muted);font-weight:700;letter-spacing:.6px}
   .tagline b{color:var(--paper)}
   #hud{margin-left:auto;display:flex;gap:10px;align-items:stretch}
   .scorebox{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:4px 14px;text-align:center;min-width:104px}
   .scorebox .who{font-size:11px;font-weight:900;letter-spacing:2px}
-  .scorebox .pts{font-size:22px;font-weight:900;line-height:1}
+  .scorebox .pts{font-size:20px;font-weight:900;line-height:1}
   .scorebox.you{border-color:var(--teal-d)} .scorebox.you .who{color:var(--teal)}
   .scorebox.vex{border-color:var(--pink-d)} .scorebox.vex .who{color:var(--pink)}
   .scorebox.round .who{color:var(--gold)} .scorebox.round .pts{font-size:20px;padding-top:3px}
@@ -36,54 +36,70 @@
   .panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:2px solid var(--line);border-radius:16px;padding:10px 12px}
   .panel h2{margin:0 0 6px;font-size:13px;letter-spacing:2px;color:var(--gold)}
   /* how to */
-  #howto{font-size:15px;line-height:1.5}
-  #howto ol{margin:4px 0 6px;padding-left:18px}
-  #howto li{margin:3px 0}
+  #howto{font-size:14.5px;line-height:1.5}
+  #howto ol{margin:4px 0 8px;padding-left:19px}
+  #howto li{margin:5px 0}
   #howto .twist{background:#2a2f63;border:1px dashed var(--gold);border-radius:10px;padding:6px 8px;font-weight:700}
   #howto .keys{color:var(--muted);font-size:12px;margin-top:6px}
   kbd{background:#0d1026;border:1px solid var(--line);border-bottom-width:3px;border-radius:5px;padding:0 5px;font-family:inherit;font-weight:800;color:var(--paper)}
   /* center stage */
-  #stage{display:flex;flex-direction:column;gap:8px;min-height:0}
-  #sentenceWrap{background:linear-gradient(180deg,#232a5e,#171b3d);border:2px solid var(--line);border-radius:16px;padding:10px 12px}
+  #stage{display:flex;flex-direction:column;gap:5px;min-height:0}
+  #sentenceWrap{background:linear-gradient(180deg,#232a5e,#171b3d);border:2px solid var(--line);border-radius:16px;padding:8px 12px}
   #sentenceLabel{font-size:11px;font-weight:900;letter-spacing:2px;color:var(--muted);display:flex;justify-content:space-between}
   #sentenceLabel .goal{color:var(--gold)}
-  #sentence{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;min-height:64px}
-  .glue{font-size:21px;color:var(--muted);font-weight:700}
-  .slotword{font-size:30px;font-weight:900;padding:5px 11px;border-radius:10px;letter-spacing:.5px}
+  #sentence{display:flex;flex-wrap:wrap;gap:4px;align-items:center;margin-top:5px;min-height:42px}
+  .glue{font-size:15px;color:var(--muted);font-weight:700}
+  .slotword{font-size:21px;font-weight:900;padding:3px 7px;border-radius:10px;letter-spacing:.5px}
   .slotword.you{background:#0c3b2e;color:var(--teal);border:2px solid var(--teal-d)}
   .slotword.vex{background:#3d0f24;color:var(--pink);border:2px solid var(--pink-d)}
   .slotword.allit{box-shadow:0 4px 0 var(--gold)}
-  .slotghost{font-size:13px;font-weight:900;letter-spacing:1px;color:#8b93cc;border:2px dashed #4a51a0;border-radius:10px;padding:9px 10px;text-align:center}
+  .slotghost{font-size:11px;font-weight:900;letter-spacing:1px;color:#8b93cc;border:2px dashed #4a51a0;border-radius:10px;padding:5px 7px;text-align:center}
   .slotghost.next{color:#0d1026;background:var(--gold);border-color:var(--gold2);animation:pulse 1s infinite alternate}
   @keyframes pulse{from{transform:scale(1)}to{transform:scale(1.07)}}
   .slotword.pop{animation:pop .35s}
   @keyframes pop{0%{transform:scale(.4)}60%{transform:scale(1.18)}100%{transform:scale(1)}}
   /* card + turn row */
   #turnRow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-  #card{background:linear-gradient(160deg,#ffd93c,#ff9f1c);color:#231400;border-radius:16px;padding:10px 14px;border:3px solid #ffe9a3;box-shadow:0 6px 0 #7a4d00}
+  #card{background:linear-gradient(160deg,#ffd93c,#ff9f1c);color:#231400;border-radius:16px;padding:8px 14px;border:3px solid #ffe9a3;box-shadow:0 6px 0 #7a4d00}
   #card .cardlabel{font-size:11px;font-weight:900;letter-spacing:2px}
-  #cardText{font-size:33px;font-weight:900;line-height:1.12}
+  #cardText{font-size:25px;font-weight:900;line-height:1.12}
   #cardSub{font-size:13px;font-weight:800}
   #card.flip{animation:flip .4s}
   @keyframes flip{0%{transform:rotateX(90deg)}100%{transform:rotateX(0)}}
-  #turnbox{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:10px 14px}
-  #turnWho{font-size:20px;font-weight:900}
+  #turnbox{background:var(--panel);border:2px solid var(--line);border-radius:16px;padding:8px 14px}
+  #turnWho{font-size:18px;font-weight:900}
   #turnWho.you{color:var(--teal)} #turnWho.vex{color:var(--pink)}
   #timerbar{height:12px;background:#0d1026;border:1px solid var(--line);border-radius:7px;overflow:hidden;margin-top:6px}
   #timerfill{height:100%;background:linear-gradient(90deg,var(--teal),var(--gold));width:100%}
   #streakline{font-size:13px;font-weight:800;color:var(--gold);margin-top:4px;min-height:17px}
   /* core rule strip: the whole loop in one glanceable line, beside card and tiles */
-  #coreRule{background:#0d1026;border:2px solid var(--gold);border-radius:12px;padding:7px 12px;font-size:19px;font-weight:900;letter-spacing:.6px;text-align:center;color:var(--gold)}
+  #coreRule{background:#0d1026;border:2px solid var(--gold);border-radius:12px;padding:4px 12px;font-size:15px;font-weight:900;letter-spacing:.6px;text-align:center;color:var(--gold)}
   #coreRule b{color:var(--paper)}
-  /* feedback */
-  #feedback{border-radius:14px;padding:9px 14px;font-size:19px;font-weight:800;min-height:48px;display:flex;align-items:center;gap:10px;border:2px solid var(--line);background:var(--panel)}
+  /* sentence theatre: the previewed word is the hero — before/after lines at reading size,
+     one compact priced line beneath, VEX reacting to the word itself */
+  #preview{background:linear-gradient(180deg,#262d66,#14183a);border:3px solid var(--gold);border-radius:16px;padding:6px 14px 7px;box-shadow:0 5px 0 #7a4d00}
+  #preview.bad{border-color:var(--pink-d);box-shadow:0 5px 0 #4d0a22}
+  .pv-head{display:flex;justify-content:space-between;font-size:11px;font-weight:900;letter-spacing:2px;color:var(--gold)}
+  .pv-hint{color:var(--muted);letter-spacing:.5px}
+  .pv-line{font-size:23px;font-weight:800;line-height:1.3;margin-top:2px}
+  .pv-before{color:#8b93cc;font-size:18px}
+  .pv-glue{color:var(--muted);font-weight:700}
+  .pv-you{color:var(--teal)} .pv-vex{color:var(--pink)}
+  .pv-blank{color:var(--gold);border-bottom:4px dashed var(--gold);padding:0 4px}
+  .pv-new{background:var(--gold);color:#231400;border-radius:9px;padding:1px 10px;font-size:28px;font-weight:900;box-shadow:0 3px 0 #7a4d00}
+  .pv-compact{font-size:15px;font-weight:900;color:var(--paper);margin-top:4px;line-height:1.32}
+  .pv-vexline{font-size:12.5px;font-weight:800;color:#ffb3c9;margin-top:2px}
+  /* feedback: one short line — the preview carries the pricing now */
+  #feedback{border-radius:12px;padding:5px 12px;font-size:14px;font-weight:800;min-height:32px;display:flex;align-items:center;gap:9px;border:2px solid var(--line);background:var(--panel);line-height:1.28}
   #feedback.good{border-color:var(--teal-d);background:#0c2b21;color:#c8ffe9}
   #feedback.bad{border-color:var(--pink-d);background:#33101f;color:#ffd7e4}
-  #feedback .scorepop{font-size:24px;color:var(--gold);font-weight:900}
+  #feedback .scorepop{font-size:21px;color:var(--gold);font-weight:900}
   /* tiles */
   #tiles{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
-  .tile{background:linear-gradient(180deg,#2b3268,#1b2047);border:2px solid var(--line);border-radius:14px;padding:9px 4px 7px;text-align:center;cursor:pointer;color:var(--paper);font-family:inherit;min-width:0;overflow:hidden}
+  .tile{background:linear-gradient(180deg,#2b3268,#1b2047);border:2px solid var(--line);border-radius:14px;padding:7px 4px 6px;text-align:center;cursor:pointer;color:var(--paper);font-family:inherit;min-width:0;overflow:hidden}
   .tile:hover{border-color:var(--gold);transform:translateY(-2px)}
+  .tile.sel{border-color:var(--gold);border-width:3px;transform:translateY(-3px);box-shadow:0 5px 0 #7a4d00;background:linear-gradient(180deg,#3a4178,#232a5e)}
+  .tile.sel .key{color:var(--gold)}
   .tile .w{font-size:25px;font-weight:900;letter-spacing:.5px}
   .tile .pos{font-size:10px;font-weight:900;letter-spacing:1.5px;margin-top:2px}
   .tile .key{font-size:10px;color:var(--muted);font-weight:800}
@@ -95,13 +111,13 @@
   @keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
   #typeRow{display:flex;gap:8px;align-items:center}
   #typeRow label{font-size:12px;font-weight:900;letter-spacing:1px;color:var(--muted)}
-  #typeInput{flex:1;font-size:19px;font-weight:800;padding:8px 12px;border-radius:11px;border:2px solid var(--line);background:#0d1026;color:var(--paper);text-transform:uppercase}
+  #typeInput{flex:1;font-size:17px;font-weight:800;padding:6px 12px;border-radius:11px;border:2px solid var(--line);background:#0d1026;color:var(--paper);text-transform:uppercase}
   #typeInput:focus{outline:none;border-color:var(--gold)}
   .btn{background:linear-gradient(180deg,var(--gold),var(--gold2));color:#231400;border:2px solid #ffe9a3;border-radius:11px;font-size:16px;font-weight:900;padding:9px 18px;cursor:pointer;font-family:inherit}
   .btn:hover{filter:brightness(1.08)}
   /* rival panel */
   #rival{text-align:center}
-  #vexArt{width:150px;height:150px;margin:2px auto}
+  #vexArt{width:126px;height:126px;margin:2px auto}
   #vexName{font-size:19px;font-weight:900;color:var(--pink);letter-spacing:1px}
   #vexSub{font-size:11px;color:var(--muted);font-weight:800;letter-spacing:1.5px}
   #bubble{background:var(--paper);color:#171b3d;border-radius:14px;padding:8px 10px;font-size:13.5px;font-weight:800;margin-top:8px;position:relative;min-height:50px}
@@ -147,14 +163,14 @@
     <section class="panel" id="howto">
       <h2>HOW TO PLAY</h2>
       <ol>
-        <li>Build <b>one sentence</b> with VEX — one word each turn. <b>Most points after 5 rounds wins the match.</b></li>
-        <li>Fit the glowing slot (<b>WHO · DOES · WHAT…</b>) <b>and</b> the gold <b>TRAP CARD</b>.</li>
+        <li>Build <b>one sentence</b> with VEX — one word each turn. <b>Most points after 5 rounds wins.</b></li>
+        <li>Fit the glowing slot (<b>WHO · DOES · WHAT…</b>) + the gold <b>TRAP CARD</b>. <b>Hover a word to preview the sentence — click to play it.</b></li>
+        <li>Longest legal word = <b>★ BOLD PICK</b> (bonus grows with your streak) — but it feeds VEX's <b>STEAL CHARGE</b>. At 2 the steal is <b>ARMED</b>: foil it with a word VEX can't echo.</li>
+        <li><b>Anti-bold cards</b> pay shorter words more. Same-letter neighbours bank <b>♪ +4</b>. The <b>10th word</b> earns <b>+10 LAST WORD</b>.</li>
         <li>Every pick explains itself. <b>3 mistakes = round lost.</b></li>
-        <li>Longest legal word = <b>★ BOLD PICK</b> (bonus grows with your streak) — but each BOLD PICK gives VEX a <b>STEAL CHARGE</b>; at <b>2 charges the steal is ARMED</b>: VEX collects after your next word <b>unless that word denies its echo</b> (a letter no word in VEX's slot can echo) — then the steal dies and your streak survives. Safe words charge nothing.</li>
-        <li>Some trap cards are <b>anti-bold</b> (SHORT &amp; SWEET, VOWEL DIET…): shorter words pay more, longest earns nothing. A word starting with the previous word's letter <b>banks +4 alliteration for whoever played it</b> at round end — VEX hunts those too.</li>
       </ol>
       <div class="twist">THE TWIST: fight over the next word of a shared sentence — the rule changes every turn, and greed feeds the thief.</div>
-      <div class="keys">Keys <kbd>1</kbd>–<kbd>6</kbd> also work. The <b>10th word</b> earns <b>+10 LAST WORD</b> — set it up or spoil VEX's. 5 rounds win the match.</div>
+      <div class="keys">Keys <kbd>1</kbd>–<kbd>6</kbd> preview, press again to play — or type a word. 5 rounds win the match.</div>
     </section>
     <section id="stage">
       <div id="sentenceWrap">
@@ -169,7 +185,8 @@
           <div id="streakline"></div>
         </div>
       </div>
-      <div id="coreRule">FILL THE GLOWING SLOT · OBEY THE GOLD CARD · CLICK A TILE OR TYPE</div>
+      <div id="coreRule">FILL THE GLOWING SLOT · OBEY THE GOLD CARD · HOVER TO PREVIEW · CLICK TO PLAY</div>
+      <div id="preview"></div>
       <div id="feedback">Pick a word that fits the glowing slot <b>and</b> the trap card.</div>
       <div id="tiles"></div>
       <div id="typeRow">

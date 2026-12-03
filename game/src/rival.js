@@ -20,6 +20,22 @@ const pick = (arr, rng) => arr[Math.floor(rng() * arr.length)];
 
 export function vexLine(kind, rng) { return pick(LINES[kind] || LINES.start, rng); }
 
+// VEX reacts to the word being previewed, before it is played — the rival reads the
+// sentence over your shoulder. Deterministic by word length so screenshots stay stable.
+const PREVIEW_LINES = {
+  foil: ['That letter starves my steal. Rude. Effective, but rude.', 'No echo for me? You planned that word.'],
+  collect: ['Yes, that one. Feed my steal, darling.', 'A fine word. A finer donation to me.'],
+  bold: ['Bold. Greedy. My favourite combination — it charges my steal.', 'The longest word? How generous of you.'],
+  denies: ['No word of mine starts with that?! Outrageous.', 'You are starving my alliteration on purpose.'],
+  allit: ['Same letter twice? Showing off for the finale, I see.', '♪ …I heard that. I am stealing that trick.'],
+  sets: ['Careful — that letter is an invitation, and I accept.', 'Set it up, darling. I echo beautifully.'],
+  illegal: ['That word breaks the card. Please, do play it.', 'The gold card disagrees. So do I. Loudly.'],
+};
+export function vexPreviewLine(kind, entry) {
+  const lines = PREVIEW_LINES[kind] || PREVIEW_LINES.sets;
+  return lines[entry.w.length % lines.length];
+}
+
 // VEX picks a legal word for the current slot+card, preferring high scores in later rounds.
 // VEX also hunts alliteration: a word starting with the previous word's letter banks +4 at
 // round end, so VEX is playing the sentence finale too — not just answering the card.

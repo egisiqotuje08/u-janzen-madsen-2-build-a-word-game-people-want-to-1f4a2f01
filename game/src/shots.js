@@ -1,5 +1,6 @@
 // shots.js — deterministic screenshot states (?shot=cover|duel|rival|end&seed=7). Each state is a
-// real mid-game moment reached by playing legal moves through the same rules a player uses.
+// real mid-game moment reached by playing legal moves through the same rules a player uses,
+// with the sentence theatre previewing the decision word so stills show the before/after.
 import { validate, CARDS } from './constraints.js';
 import { WORDS, SLOTS } from './wordbank.js';
 import { currentSlot, ctxOf, playerPlay, vexPlay, redealTiles } from './round.js';
@@ -53,8 +54,13 @@ export function applyShot(st, shot) {
     vexPlay(st);
     forceAntiBold(st);
     st.stealCharge = 1;
-    st.feedback = { kind: 'good', score: playerFeedback.score, html: playerFeedback.html + ' VEX answered — your move. Anti-bold card: shorter pays more!' };
+    st.feedback = { kind: 'good', score: playerFeedback.score, html: '✓ <b>GENTLY</b> landed. VEX answered — your move. Anti-bold card: shorter pays more!' };
     st.bubble = 'One charge banked, darling. Pick bold again… I dare you.';
+    // Theatre: preview the leanest legal word — on an anti-bold card the short word wins,
+    // and the after-sentence shows it in place before the player commits.
+    const leanTiles = st.tiles.filter((t) => !t.stolen && validate(t.entry, currentSlot(st), st.card, ctxOf(st)).ok)
+      .sort((a, b) => a.entry.w.length - b.entry.w.length);
+    if (leanTiles.length) st.previewEntry = leanTiles[0].entry;
   } else if (shot === 'duel') {
     // The decision shot: STEAL ARMED. VEX has telegraphed the steal; this word decides it.
     // Tiles really hold: a BOLD word (most points, but VEX collects), a FOIL word whose
@@ -99,8 +105,11 @@ export function applyShot(st, shot) {
     const boldPts = boldTile ? basePts(boldTile.entry) + boldVal : 0;
     const foilPts = foilTile ? basePts(foilTile.entry) : 0;
     const foilL = foilTile ? foilTile.entry.w[0] : 'Q';
-    st.feedback = { kind: 'bad', html: `⚠ <b>STEAL ARMED — VEX collects +${stealAmt} and cuts your streak ×${nextStreak}→×${cutTo} after this word… unless you foil it.</b> ${boldTile ? boldTile.entry.w : 'BOLD'} pays +${boldPts} but feeds the steal. <b>${foilTile ? foilTile.entry.w : 'FOIL'} +${foilPts}</b>: no ${foilL}-word fits VEX's slot — echo denied, steal dies, streak kept. <b>${ctx.last ? ctx.last.w[0] : 'S'}-word</b>: +4 alliteration, steal still collects. Choose.` };
+    st.feedback = { kind: 'bad', html: `⚠ <b>STEAL ARMED</b> — preview each word: the sentence shows the price. ${boldTile ? boldTile.entry.w : 'BOLD'} +${boldPts} feeds it (+${stealAmt}, streak ×${nextStreak}→×${cutTo}); <b>${foilTile ? foilTile.entry.w : 'FOIL'} +${foilPts}</b> starves it.` };
     st.bubble = 'My steal is armed, darling. Pay it… or starve it.';
+    // Theatre: the FOIL word is previewed — the after-sentence already reads with it in
+    // place, and the compact line prices the foil against paying the steal.
+    if (foilTile) st.previewEntry = foilTile.entry;
   } else if (shot === 'rival') {
     // Round 3 escalation: two BOLD PICKs charged VEX's steal — VEX collects the streak bonus
     // on its turn. The shot lands right after: streak reset, steal note and dialogue visible.
@@ -146,6 +155,14 @@ export function applyShot(st, shot) {
     st.bubble = foiled && denyLetter
       ? `No ${denyLetter}-word fits?! You starved my steal!`
       : 'Two bold picks. One streak. Mine now.';
+    // Theatre: preview a denying word for the new turn — the foil play, shown before it lands.
+    const slotR = currentSlot(st); const ctxR = ctxOf(st); const nextR = SLOTS[st.slotIdx + 1];
+    const echoesR = (L) => nextR
+      ? WORDS.filter((x) => x.pos === nextR.pos && (!nextR.whoOnly || x.who) && x.w[0] === L && !st.used.has(x.w)).length
+      : 1;
+    const denyNext = st.tiles.filter((t) => !t.stolen && validate(t.entry, slotR, st.card, ctxR).ok)
+      .find((t) => echoesR(t.entry.w[0]) === 0);
+    if (denyNext) st.previewEntry = denyNext.entry;
   } else if (shot === 'end') {
     // Play the whole match with legal moves until the end screen, preferring alliterating
     // words so the finale breakdown shows real same-letter pairs and their +4s.
