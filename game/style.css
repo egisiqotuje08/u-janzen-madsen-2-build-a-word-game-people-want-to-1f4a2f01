@@ -98,6 +98,16 @@ body {
 .sentence .word.candidate { color: var(--good); }
 .sentence .word.empty { color: var(--muted); font-style: normal; }
 .sentence .glue { color: #c9c2e2; }
+
+/* tug ribbon — who owns each word of the sentence, at a glance */
+.tug-ribbon { display: flex; gap: 4px; margin: 2px 0 12px; }
+.tug-block { flex: 1; height: 10px; border-radius: 3px; background: var(--panel-2); border: 1px solid var(--line); }
+.tug-block.player { background: var(--gold); border-color: var(--gold); }
+.tug-block.vex { background: var(--violet); border-color: var(--violet); }
+.tug-block.now { background: transparent; border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
+.tug-block.open { opacity: .45; }
+.cover-tug { max-width: 640px; margin: 0 auto 14px; }
+.echo-letter { font-size: 17px; }
 .blank-slot {
   background: var(--gold); color: #241a05; border-radius: 6px; padding: 0 10px;
   font-style: normal; font-weight: 700; font-size: 30px; vertical-align: middle;

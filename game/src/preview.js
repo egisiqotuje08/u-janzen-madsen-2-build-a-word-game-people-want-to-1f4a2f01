@@ -34,26 +34,27 @@ export function sentenceText(sentence, upto = 10, candidate = null) {
 // What playing this word does to the steal, in one honest sentence.
 // view.steal = { mine: {charges, armed, echoLetter}, theirs: {...} } from the
 // perspective of the player about to move.
+// One verdict line per candidate: the single consequence that decides the
+// pick, worked on the actual word — never a paragraph of fork rules.
 export function stealConsequence(entry, view, price) {
   const theirs = view.steal.theirs;
-  const lines = [];
+  const armsNext = price.bold && !view.card.antiBold && theirs.charges + 1 >= 2;
+  if (theirs.armed && entry.w[0] === theirs.echoLetter) {
+    return [{ kind: 'danger', text: `${entry.w} echoes ${theirs.echoLetter} — STEAL collects, streak halves${armsNext ? ` · BOLD arms the next steal: dodge ${entry.w[0]}` : ''}` }];
+  }
   if (theirs.armed) {
-    if (entry.w[0] === theirs.echoLetter) {
-      lines.push({ kind: 'danger', text: `${entry.w} echoes the letter ${theirs.echoLetter} — the STEAL collects and your streak halves` });
-    } else {
-      lines.push({ kind: 'safe', text: `${entry.w} dodges the letter ${theirs.echoLetter} — the armed STEAL is foiled` });
-    }
+    return [{ kind: 'safe', text: `${entry.w} dodges ${theirs.echoLetter} — STEAL foiled${armsNext ? ` · BOLD arms the next steal: dodge ${entry.w[0]}` : ''}` }];
+  }
+  if (armsNext) {
+    return [{ kind: 'danger', text: `BOLD — arms the STEAL: your next word must dodge ${entry.w[0]}` }];
+  }
+  if (price.bold && view.card.antiBold) {
+    return [{ kind: 'note', text: 'greediest pick — this card pays no BOLD premium' }];
   }
   if (price.bold) {
-    if (view.card.antiBold) {
-      lines.push({ kind: 'note', text: 'the greediest pick, but this card pays no BOLD premium' });
-    } else if (theirs.charges + 1 >= 2) {
-      lines.push({ kind: 'danger', text: `BOLD PICK — this arms the STEAL: your next word must dodge the letter ${entry.w[0]} or your streak halves` });
-    } else {
-      lines.push({ kind: 'note', text: `BOLD PICK — feeds the STEAL (charge ${theirs.charges + 1} of 2)` });
-    }
+    return [{ kind: 'note', text: `BOLD — STEAL charge ${theirs.charges + 1} of 2` }];
   }
-  return lines;
+  return [];
 }
 
 // quote(view, entry) -> the full theatre quote for one candidate word.

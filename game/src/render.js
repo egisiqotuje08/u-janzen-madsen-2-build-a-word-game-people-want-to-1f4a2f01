@@ -44,11 +44,22 @@ function pips(wins, cls) {
   return `<span class="pips">${[0, 1].map((i) => `<span class="pip ${i < wins ? 'on ' + cls : ''}"></span>`).join('')}</span>`;
 }
 
+// The tug ribbon: one block per word of the sentence, gold where the
+// player claimed it, violet where VEX did — who is stealing the ending,
+// readable before a single rule is read.
+function tugRibbon(sentence, slotIdx) {
+  const blocks = sentence.map((s, i) => {
+    const cls = s ? s.who : (i === slotIdx ? 'now' : 'open');
+    return `<span class="tug-block ${cls}"></span>`;
+  }).join('');
+  return `<div class="tug-ribbon" aria-label="sentence ownership: gold yours, violet VEX's">${blocks}</div>`;
+}
+
 function stealMeter(label, steal, active) {
   const state = steal.armed ? 'armed' : (steal.charges > 0 ? 'charging' : 'dormant');
   const note = steal.armed
-    ? `next word: foil the echo of ${steal.echoLetter} or lose half your streak`
-    : steal.charges > 0 ? `one more BOLD PICK arms it` : 'two BOLD PICKS arm it';
+    ? `dodge <b class="echo-letter">${steal.echoLetter}</b> or the streak halves`
+    : steal.charges > 0 ? `one more BOLD arms it` : 'two BOLD picks arm it';
   return `<div class="charge ${state} ${active ? '' : 'quiet'}">
     <div class="charge-head"><span class="charge-label">${label}</span>
     <span class="charge-pips">${[0, 1].map((i) => `<span class="cpip ${steal.armed || i < steal.charges ? 'on' : ''}"></span>`).join('')}</span></div>
@@ -111,6 +122,7 @@ export function renderPlay(state) {
   <div class="play-grid">
     <main class="play-main">
       <div class="sentence">${sentenceHtml(round.sentence, round.slotIdx)}</div>
+      ${tugRibbon(round.sentence, round.slotIdx)}
       <div class="turn-bar">
         <div class="trap-card"><span class="trap-label">TRAP CARD</span><span class="trap-name">${esc(cardName(round.card, round.cardCtx))}</span><span class="trap-blurb">${esc(cardBlurb(round.card, round.cardCtx))} · +${round.card.bonus}</span></div>
         <div class="slot-prompt"><span class="slot-key">${slot.label}</span><span class="slot-q">${slot.prompt}</span><span class="turn-who">${playerTurn ? 'your turn' : 'VEX is thinking…'}</span></div>
@@ -146,6 +158,7 @@ export function renderCover(state) {
     <p class="cover-sub">Build one sentence together. Steal the ending. First to 2 rounds wins.</p>
     <div class="cover-card">
       <p class="cover-sentence">The <b class="you">octopus</b> <b class="vex">bewitches</b> the <span class="cover-blank">WHAT?</span> in the <b class="vex">cave</b> …</p>
+      <div class="tug-ribbon cover-tug" aria-label="sentence ownership: gold yours, violet VEX's"><span class="tug-block player"></span><span class="tug-block vex"></span><span class="tug-block now"></span><span class="tug-block vex"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span></div>
       <div class="cover-row"><span class="cover-trap">TRAP CARD · ${esc(c.cardName)} · +${c.cardBonus}</span><span class="cover-slot">YOUR TURN — WHAT · hover a tile: its price is exact</span></div>
       <div class="cover-tiles">${tiles}</div>
       <p class="cover-fork">Bold words arm VEX's steal. Dodge the echo, keep your streak.</p>
