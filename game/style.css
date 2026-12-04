@@ -183,6 +183,8 @@ body {
 .vex-name { letter-spacing: .22em; font-size: 12px; color: var(--violet); }
 .vex-text p { margin: 5px 0 0; font-style: italic; font-size: 15.5px; line-height: 1.45; }
 .steal-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; background: var(--panel); font-size: 14.5px; margin-bottom: 12px; }
+.steal-bar.quiet { opacity: .55; }
+.steal-bar.hot { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad) inset; }
 .steal-side.armed { color: var(--bad); }
 .steal-label { letter-spacing: .12em; font-size: 12.5px; color: var(--muted); }
 .steal-side.armed .steal-label { color: var(--bad); }

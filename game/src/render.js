@@ -71,7 +71,8 @@ function stealBar(round) {
       : steal.charges > 0 ? 'one more BOLD arms it' : 'two BOLD picks arm it';
     return `<span class="steal-side ${steal.armed ? 'armed' : ''}"><span class="steal-label">${label}</span> ${pips} ${note}</span>`;
   };
-  return `<div class="steal-bar">${side('YOUR STEAL', round.steal.vex, 'VEX must')}<span class="steal-sep">·</span>${side("VEX'S STEAL", round.steal.player, 'you must')}</div>`;
+  const anyArmed = round.steal.vex.armed || round.steal.player.armed;
+  return `<div class="steal-bar ${anyArmed ? 'hot' : 'quiet'}">${side('YOUR STEAL', round.steal.vex, 'VEX must')}<span class="steal-sep">·</span>${side("VEX'S STEAL", round.steal.player, 'you must')}</div>`;
 }
 
 function tilesHtml(round, previewIdx) {
@@ -169,7 +170,7 @@ export function renderCover(state) {
       <div class="tug-ribbon cover-tug" aria-label="sentence ownership: gold yours, violet VEX's"><span class="tug-block player"></span><span class="tug-block now"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span></div>
       <div class="cover-row"><span class="cover-trap">TRAP CARD · ${esc(c.cardName)} · +${c.cardBonus}</span><span class="cover-slot">YOUR TURN — DOES · hover a tile: its price is exact</span></div>
       <div class="cover-tiles">${tiles}</div>
-      <p class="cover-fork">Bold words arm VEX's steal. Dodge the echo, keep your streak.</p>
+      <p class="cover-fork">Bold words arm VEX's steal. Dodge the echo, keep your streak.<br>Then answer your own opening — or VEX will.</p>
       <p class="cover-vex">${vexFace('smug')} VEX, the word-thief: “I only need the last word.”</p>
     </div>
     <div class="cover-rules">
