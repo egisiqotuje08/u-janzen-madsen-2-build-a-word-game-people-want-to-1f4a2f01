@@ -1,89 +1,114 @@
-// score.js — every point in the game, computed in one place: word score, the BOLD
-// PICK bonus, the CALLBACK/STORY sentence-meaning bonuses, the alliteration
-// settlement, and the story score that crowns the match's best sentence. Pure
-// functions of (entry, card, tiles, slot, context, streak) so round.js can award
-// points and preview.js can quote the same numbers before a word is played.
-import { validate } from './constraints.js';
+// score.js — the price of every word, settled in one place. A word pays its
+// base (length and world-richness), the trap card's bonus when it obeys, a
+// BOLD premium when it is the greediest legal pick, CALLBACK +6 when clause 2
+// answers a world clause 1 planted, and +4 when it alliterates with the word
+// before it. The preview quotes exactly what this file computes — no surprises.
 
-// The sentence has a world: every word carries theme tags (sea, magic, royal…).
-// Clause 2 ANSWERS clause 1 — a clause-2 word sharing a theme with any clause-1
-// word earns a CALLBACK. Each theme pays once per sentence, so the two authors
-// race for it; a player's second callback completes the STORY. Meaning is a
-// scoring axis, not decoration.
-export const THEMES = ['sea', 'magic', 'royal', 'beast', 'sky', 'food', 'music', 'light', 'machine', 'art'];
-export const CALLBACK_PTS = 6;
-export const STORY_PTS = 8;
+export const CALLBACK_POINTS = 6;
+export const ALLITERATION_POINTS = 4;
+export const BOLD_PREMIUM = 5;
+export const STEAL_POINTS = 12;
 
-// A callback is a story beat, not a database join: each theme answers in its own
-// words, so "BEWITCHES answers CAVE" reads as the spell completing.
-export const THEME_PHRASE = {
-  sea: 'the sea returns', magic: 'the spell completes', royal: 'the court answers',
-  beast: 'the wild answers', sky: 'the sky opens', food: 'the feast grows',
-  music: 'the tune returns', light: 'the light answers', machine: 'the machine wakes',
-  art: 'the picture completes',
-};
-export const themePhrase = (theme) => THEME_PHRASE[theme] || 'the story answers';
+export function basePrice(entry) {
+  return 8 + entry.w.length * 2 + ((entry.cats || []).length ? 2 : 0);
+}
 
-export function themesOf(entry) { return entry.cats.filter((c) => THEMES.includes(c)); }
+// Worlds planted by clause 1 that clause 2 has not answered yet.
+// sentence: array of { entry, who } for slots 0..9 (nulls allowed).
+export function openWorlds(sentence) {
+  const planted = new Map(); // world -> entry that planted it
+  for (let i = 0; i < 5; i++) {
+    const s = sentence[i];
+    if (!s) continue;
+    for (const c of s.entry.cats || []) {
+      if (!planted.has(c)) planted.set(c, s.entry);
+    }
+  }
+  const answered = new Set();
+  for (let i = 5; i < 10; i++) {
+    const s = sentence[i];
+    if (!s) continue;
+    for (const c of s.entry.cats || []) if (planted.has(c)) answered.add(c);
+  }
+  const open = new Map();
+  for (const [world, entry] of planted) if (!answered.has(world)) open.set(world, entry);
+  return open;
+}
 
-// The callback `entry` would earn if played now, or null. Clause 1 is sentence[0..4];
-// only clause-2 slots (sentence already holds 5+ words) can answer it. One theme per
-// word: the first of its themes that clause 1 carries and nobody has claimed yet.
-export function callbackFor(sentence, entry, claimedThemes) {
-  if (sentence.length < 5) return null;
-  const clause1 = sentence.slice(0, 5);
-  for (const theme of themesOf(entry)) {
-    if (claimedThemes.has(theme)) continue;
-    const answers = clause1.find((s) => themesOf(s.entry).includes(theme));
-    if (answers) return { theme, answers: answers.entry.w };
+// The callback a candidate word would claim right now, or null.
+export function callbackFor(entry, slotIdx, sentence) {
+  if (slotIdx < 5) return null;
+  const open = openWorlds(sentence);
+  for (const c of entry.cats || []) {
+    if (open.has(c)) return { world: c, plantedBy: open.get(c) };
   }
   return null;
 }
 
-// Points a callback pays its player: CALLBACK_PTS, plus STORY_PTS when it is that
-// player's second callback of the sentence.
-export function callbackPts(cb, cbCount) {
-  return cb ? CALLBACK_PTS + (cbCount === 1 ? STORY_PTS : 0) : 0;
+export function alliterates(entry, prev) {
+  return !!prev && entry.w[0] === prev.w[0];
 }
 
-// Greed and meaning do not stack: a word that ANSWERS clause 1 cannot also be the
-// BOLD PICK. The longest word shouts (bold bonus, feeds the steal); the answering
-// word listens (callback, claims the theme, charges nothing).
-export function boldOrCallback(bold, cb) { return cb ? 0 : bold; }
-
-// Base word score: length + card value + card bonus + streak (capped at 5 steps).
-export function scoreFor(entry, card, streak) {
-  return 10 + entry.w.length + card.pts + (card.bonus ? card.bonus(entry) : 0) + Math.min(streak, 5) * 2;
+// priceWord(entry, view) -> { base, cardBonus, boldPremium, callback, alliteration, total }
+// view: { slotIdx, sentence, card, cardOk, bold }
+export function priceWord(entry, view) {
+  const base = basePrice(entry);
+  const cardBonus = view.cardOk ? view.card.bonus : 0;
+  const boldPremium = view.bold && !view.card.antiBold ? BOLD_PREMIUM : 0;
+  const cb = callbackFor(entry, view.slotIdx, view.sentence);
+  const callback = cb ? CALLBACK_POINTS : 0;
+  const prev = view.slotIdx > 0 ? (view.sentence[view.slotIdx - 1]?.entry || null) : null;
+  const alliteration = alliterates(entry, prev) ? ALLITERATION_POINTS : 0;
+  return {
+    base, cardBonus, boldPremium, callback, alliteration,
+    cbWorld: cb ? cb.world : null, cbPlantedBy: cb ? cb.plantedBy : null,
+    total: base + cardBonus + boldPremium + callback + alliteration,
+  };
 }
 
-// BOLD PICK: the longest legal word earns a bonus that grows with the streak
-// (5 + streak×2). On ANTI-BOLD cards there is no BOLD PICK at all. Typed words
-// compete for the same bonus: a typed word longer than every tile is the boldest
-// pick on the table, and the preview prices it as such.
-export function boldBonus(tiles, slot, card, ctx, streakValue, entry) {
-  if (card && card.antiBold) return 0;
-  const legal = tiles.filter((t) => !t.stolen && validate(t.entry, slot, card, ctx).ok);
-  const longestTile = legal.length ? Math.max(...legal.map((t) => t.entry.w.length)) : 0;
-  const longest = Math.max(longestTile, entry.w.length);
-  const rivals = legal.filter((t) => t.entry.w.length === longest && t.entry.w !== entry.w).length;
-  return entry.w.length === longest && (legal.length > 1 || entry.w.length > longestTile) && rivals === 0
-    ? 5 + streakValue * 2 : 0;
-}
-
-// Finale: neighbouring words that start with the same letter form an alliteration
-// pair worth +4 to whoever placed the second word.
-export function alliterationPairs(sentence) {
-  const found = [];
-  for (let i = 1; i < sentence.length; i++) {
-    const a = sentence[i - 1]?.entry; const b = sentence[i]?.entry;
-    if (a && b && a.w[0] === b.w[0]) found.push({ pair: `${a.w}·${b.w}`, who: sentence[i].who });
+// The BOLD pick: the single greediest legal word — highest base price,
+// ties broken by the higher total, then by tile order. One bold per turn.
+export function markBold(quotes) {
+  let best = null;
+  for (const q of quotes) {
+    q.bold = false;
+    if (!q.legal) continue;
+    if (!best || q.price.base > best.price.base ||
+        (q.price.base === best.price.base && q.price.total > best.price.total)) best = q;
   }
-  return found;
+  if (best) best.bold = true;
+  return quotes;
 }
 
-// Story score: how well a finished sentence hangs together — callback points plus
-// alliteration. The match crowns its highest story score as the best sentence, so
-// the trophy is the sentence that meant the most, not merely the longest.
-export function storyScore(cbList, pairs) {
-  return cbList.reduce((s, c) => s + c.pts, 0) + pairs.length * 4;
+// Story score of a finished sentence: every claimed callback and every
+// alliterating pair, listed so the SEAL screen can show its working.
+export function storyOf(sentence) {
+  const lines = [];
+  let total = 0;
+  const open = new Map();
+  for (let i = 0; i < 5; i++) {
+    const s = sentence[i];
+    if (!s) continue;
+    for (const c of s.entry.cats || []) if (!open.has(c)) open.set(c, s);
+  }
+  for (let i = 5; i < 10; i++) {
+    const s = sentence[i];
+    if (!s) continue;
+    for (const c of s.entry.cats || []) {
+      if (open.has(c)) {
+        lines.push({ kind: 'callback', text: `${s.entry.w} answered ${open.get(c).entry.w} — the ${c} returns`, points: CALLBACK_POINTS, who: s.who });
+        total += CALLBACK_POINTS;
+        open.delete(c);
+        break;
+      }
+    }
+  }
+  for (let i = 1; i < 10; i++) {
+    const a = sentence[i - 1], b = sentence[i];
+    if (a && b && alliterates(b.entry, a.entry)) {
+      lines.push({ kind: 'alliteration', text: `${a.entry.w}·${b.entry.w} alliteration`, points: ALLITERATION_POINTS, who: b.who });
+      total += ALLITERATION_POINTS;
+    }
+  }
+  return { total, lines };
 }
