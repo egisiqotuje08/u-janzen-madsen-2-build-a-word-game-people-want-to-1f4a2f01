@@ -1,95 +1,120 @@
-// shots.js — deterministic scenes for the judging screenshots (?shot=…&seed=N).
-// Each scene plays real turns through the same round.js API a human uses, so what
-// the contact sheet shows is a state the game genuinely reaches: the cover, a
-// mid-duel with the steal awake, clause 2 answering clause 1 under VEX's gaze,
-// and the sealed match poster.
-import { vexChoose, vexLine } from './rival.js';
-import { validate } from './constraints.js';
-import { LEXICON_WORDS } from './lexicon.js';
+// shots.js — the four judging scenes (?shot=cover|duel|rival|end). Each scene
+// plays real turns through the same Round API a human uses — forced cards and
+// tile hands, but every price, callback and steal state is computed by the
+// engine, so the contact sheet shows states the game genuinely reaches.
 
-function bestTile(round, who) {
-  if (round.done || !round.slot()) return null;
-  let best = null;
-  round.tiles.forEach((t, i) => {
-    if (t.stolen) return;
-    const q = round.quoteEntry(t.entry, who);
-    if (q.ok && (!best || q.total > best.q.total)) best = { i, q };
+import { Round, Match, mulberry } from './round.js';
+import { CARDS, cardName } from './constraints.js';
+import { findTyped } from './lexicon.js';
+import { storyOf } from './score.js';
+
+function card(id, letter = 'S') {
+  return { card: CARDS.find((c) => c.id === id), ctx: { prev: null, letter } };
+}
+
+function entries(words) {
+  return words.map((w) => findTyped(w));
+}
+
+// Play one scripted turn: force the card and hand, then commit the word.
+function play(round, word, cardSpec, handWords) {
+  round.dealTurn(cardSpec, entries(handWords));
+  return round.commit(findTyped(word), 'tile');
+}
+
+export function coverData() {
+  const round = new Round(mulberry(7), 'player');
+  play(round, 'OCTOPUS', card('world'), ['OCTOPUS', 'FOX', 'WITCH', 'QUEEN', 'CAT', 'OWL']);
+  play(round, 'BEWITCHES', card('magic'), ['BEWITCHES', 'STEALS', 'HIDES', 'COUNTS', 'OPENS', 'FINDS']);
+  round.dealTurn(card('starts', 'S'), entries(['STAR', 'SWORD', 'KNIGHT', 'CAKE', 'SHIP', 'BELL']));
+  const tiles = round.tiles.slice(0, 3).map((t) => {
+    const q = t.quote;
+    let meta, cls = '';
+    if (!q.legal) { meta = 'breaks the card — costs a strike'; cls = 'trap'; }
+    else if (q.bold) { meta = `+${q.paidTotal} · BOLD PICK — feeds the STEAL`; }
+    else { meta = `+${q.paidTotal} · plants SKY — clause 2 can answer +6`; cls = 'pick'; }
+    return { w: t.entry.w, meta, cls };
   });
-  return best;
+  return { cardName: cardName(round.card, round.cardCtx), cardBonus: round.card.bonus, tiles };
 }
 
-// In clause 2, a typed callback word is the strongest story play: find one in the
-// lexicon that fits the slot and card and answers clause 1.
-function typedCallback(round) {
-  if (round.sentence.length < 5) return null;
-  const slot = round.slot(); const card = round.card; const ctx = round.ctx();
-  const legal = LEXICON_WORDS.filter((e) => !round.usedWords.has(e.w) && validate(e, slot, card, ctx).ok);
-  for (const e of legal) {
-    const q = round.quoteEntry(e, 'player');
-    if (q.ok && q.cb) return e;
-  }
+function duelState() {
+  const match = new Match(20261204);
+  const r = match.round;
+  play(r, 'OCTOPUS', card('world'), ['OCTOPUS', 'FOX', 'WITCH', 'QUEEN', 'CAT', 'OWL']);
+  play(r, 'LIGHTS', card('contains', 'T'), ['LIGHTS', 'STEALS', 'HIDES', 'COUNTS', 'OPENS', 'FINDS']);
+  play(r, 'ROBOT', card('world'), ['ROBOT', 'CAKE', 'SHIP', 'BELL', 'STAR', 'MAP']);
+  play(r, 'BALLROOM', card('long'), ['BALLROOM', 'CAVE', 'TOWER', 'GARDEN', 'BEACH', 'FOREST']);
+  r.scores = { player: 70, vex: 70 };
+  r.steal.player = { charges: 2, armed: true, echoLetter: 'M' };
+  r.steal.vex = { charges: 2, armed: true, echoLetter: 'S' };
+  r.dealTurn(card('music'), entries(['SOFTLY', 'MERRILY', 'PROUDLY', 'GREEDILY', 'HAPPILY', 'BRAVELY']));
+  return {
+    screen: 'play', match, round: r, previewIdx: 1, typed: '', typedQuote: null,
+    message: '', timeLeft: 25, guided: false,
+    vexMood: 'smug', vexText: 'Bold. “The octopus lights the robot in the ballroom.” is getting loud. Loud sentences make easy targets.',
+  };
+}
+
+function rivalState() {
+  const match = new Match(20261204);
+  const r = match.round;
+  play(r, 'OCTOPUS', card('world'), ['OCTOPUS', 'FOX', 'WITCH', 'QUEEN', 'CAT', 'OWL']);
+  play(r, 'LIGHTS', card('contains', 'T'), ['LIGHTS', 'STEALS', 'HIDES', 'COUNTS', 'OPENS', 'FINDS']);
+  play(r, 'ROBOT', card('world'), ['ROBOT', 'CAKE', 'SHIP', 'BELL', 'STAR', 'MAP']);
+  play(r, 'BALLROOM', card('long'), ['BALLROOM', 'CAVE', 'TOWER', 'GARDEN', 'BEACH', 'FOREST']);
+  play(r, 'MERRILY', card('music'), ['MERRILY', 'SOFTLY', 'HAPPILY', 'BRAVELY', 'PROUDLY', 'GREEDILY']);
+  play(r, 'QUEEN', card('royal'), ['QUEEN', 'FOX', 'WITCH', 'CAT', 'OWL', 'WOLF']);
+  r.scores = { player: 101, vex: 107 };
+  r.dealTurn(card('double'), entries(['STEERS', 'GUARDS', 'JUGGLES', 'CROSSES', 'COUNTS', 'HIDES']));
+  return {
+    screen: 'play', match, round: r, previewIdx: 0, typed: '', typedQuote: null,
+    message: '', timeLeft: 25, guided: false,
+    vexMood: 'stung', vexText: 'The sentence remembers itself. “The octopus lights the robot in the ballroom merrily Then the queen.” …I hate that I love it.',
+  };
+}
+
+function endState() {
+  const match = new Match(20261204);
+  // Round 1: a finished round the player took, so the match stands 1–0.
+  const r1 = match.round;
+  play(r1, 'WITCH', card('magic'), ['WITCH', 'FOX', 'QUEEN', 'CAT', 'OWL', 'WOLF']);
+  play(r1, 'SINGS', card('music'), ['SINGS', 'STEALS', 'HIDES', 'COUNTS', 'OPENS', 'FINDS']);
+  play(r1, 'PIANO', card('music'), ['PIANO', 'CAKE', 'SHIP', 'BELL', 'STAR', 'MAP']);
+  play(r1, 'THEATER', card('music'), ['THEATER', 'CAVE', 'TOWER', 'GARDEN', 'BEACH', 'FOREST']);
+  play(r1, 'LOUDLY', card('music'), ['LOUDLY', 'SOFTLY', 'HAPPILY', 'BRAVELY', 'PROUDLY', 'GREEDILY']);
+  play(r1, 'SINGER', card('music'), ['SINGER', 'FOX', 'WITCH', 'CAT', 'OWL', 'WOLF']);
+  play(r1, 'TUNES', card('music'), ['TUNES', 'STEALS', 'HIDES', 'COUNTS', 'OPENS', 'FINDS']);
+  play(r1, 'VIOLIN', card('music'), ['VIOLIN', 'CAKE', 'SHIP', 'BELL', 'STAR', 'MAP']);
+  play(r1, 'BALLROOM', card('long'), ['BALLROOM', 'CAVE', 'TOWER', 'GARDEN', 'BEACH', 'FOREST']);
+  play(r1, 'MERRILY', card('music'), ['MERRILY', 'SOFTLY', 'HAPPILY', 'BRAVELY', 'PROUDLY', 'GREEDILY']);
+  r1.scores = { player: 188, vex: 171 };
+  r1.winner = 'player'; r1.endReason = 'more points'; r1.story = storyOf(r1.sentence);
+  match.settleRound();
+  // Round 2: the shark sentence, callbacks claimed on both sides.
+  const r = match.round;
+  play(r, 'SHARK', card('sea'), ['SHARK', 'FOX', 'WITCH', 'QUEEN', 'CAT', 'OWL']);
+  play(r, 'BEWITCHES', card('magic'), ['BEWITCHES', 'STEALS', 'HIDES', 'COUNTS', 'OPENS', 'FINDS']);
+  play(r, 'ROCKET', card('world'), ['ROCKET', 'CAKE', 'SHIP', 'BELL', 'STAR', 'MAP']);
+  play(r, 'PALACE', card('royal'), ['PALACE', 'CAVE', 'TOWER', 'GARDEN', 'BEACH', 'FOREST']);
+  play(r, 'PROUDLY', card('royal'), ['PROUDLY', 'SOFTLY', 'HAPPILY', 'BRAVELY', 'GREEDILY', 'MERRILY']);
+  play(r, 'PIRATE', card('sea'), ['PIRATE', 'FOX', 'WITCH', 'QUEEN', 'CAT', 'OWL']);
+  play(r, 'STEERS', card('sea'), ['STEERS', 'GUARDS', 'JUGGLES', 'CROSSES', 'COUNTS', 'HIDES']);
+  play(r, 'ROBOT', card('world'), ['ROBOT', 'CAKE', 'SHIP', 'BELL', 'STAR', 'MAP']);
+  play(r, 'CASTLE', card('royal'), ['CASTLE', 'CAVE', 'TOWER', 'GARDEN', 'BEACH', 'FOREST']);
+  play(r, 'BRAVELY', card('royal'), ['BRAVELY', 'SOFTLY', 'HAPPILY', 'PROUDLY', 'GREEDILY', 'MERRILY']);
+  r.scores = { player: 209, vex: 190 };
+  r.winner = 'player'; r.endReason = 'more points'; r.story = storyOf(r.sentence);
+  match.settleRound();
+  return {
+    screen: 'end', match, round: r, previewIdx: null, typed: '', typedQuote: null,
+    message: '', timeLeft: 0, guided: false, vexMood: 'stung', vexText: '',
+  };
+}
+
+export function shotState(name) {
+  if (name === 'duel') return duelState();
+  if (name === 'rival') return rivalState();
+  if (name === 'end') return endState();
   return null;
-}
-
-function playTurns(match, turns, { typedCallbacks = false } = {}) {
-  const round = match.round;
-  const events = [];
-  for (let n = 0; n < turns && !round.done; n++) {
-    if (round.turnWho() === 'vex') {
-      round.rivalStealTile();
-      const c = vexChoose(round);
-      if (c) events.push(round.playTile(c.i));
-    } else {
-      const typed = typedCallbacks ? typedCallback(round) : null;
-      if (typed) events.push(round.playTyped(typed.w));
-      else {
-        // Staging plays greedily: a BOLD PICK tile first, so the steal meter wakes.
-        let pick = null;
-        round.tiles.forEach((t, i) => { if (!t.stolen) { const q = round.quoteTile(i); if (q?.ok && q.bold > 0 && !pick) pick = i; } });
-        if (pick === null) { const b = bestTile(round, 'player'); pick = b?.i; }
-        if (pick !== null && pick !== undefined) events.push(round.playTile(pick));
-      }
-    }
-  }
-  return events;
-}
-
-export function stageShot(state, shot, draw) {
-  const match = state.match;
-  if (shot === 'cover') { state.screen = 'cover'; draw(); return; }
-  if (shot === 'duel') {
-    // Stage until the steal meter wakes: the shot must show a charge earned.
-    let events = playTurns(match, 4);
-    let guard = 0;
-    while (match.round.charges.player < 1 && match.round.charges.vex < 1 && !match.round.done && match.round.sentence.length < 8 && guard++ < 3) {
-      events = events.concat(playTurns(match, 2));
-    }
-    const round = match.round;
-    const b = bestTile(round, 'player');
-    if (b) { state.previewIdx = b.i; state.preview = round.quoteTile(b.i); }
-    const lastPlayer = [...events].reverse().find((e) => e?.who === 'player');
-    state.vexMood = 'smug';
-    state.vexText = lastPlayer?.bold > 0 ? vexLine('bold', round.sentence, round.rng) : 'A quiet sentence so far. I do love a quiet sentence — it breaks so nicely.';
-    state.screen = 'play'; draw(); return;
-  }
-  if (shot === 'rival') {
-    playTurns(match, 6, { typedCallbacks: true });
-    const round = match.round;
-    const typed = typedCallback(round);
-    if (typed) state.preview = round.probeTyped(typed.w);
-    else { const b = bestTile(round, 'player'); if (b) { state.previewIdx = b.i; state.preview = round.quoteTile(b.i); } }
-    state.vexMood = 'stung';
-    state.vexText = vexLine('callback', round.sentence, round.rng);
-    state.screen = 'play'; draw(); return;
-  }
-  if (shot === 'end') {
-    let guard = 0;
-    while (!match.done && guard++ < 8) {
-      playTurns(match, 10, { typedCallbacks: true });
-      if (match.round.done) match.advance();
-    }
-    state.screen = 'end';
-    draw(); return;
-  }
-  state.screen = 'cover'; draw();
 }

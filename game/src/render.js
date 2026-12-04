@@ -1,170 +1,151 @@
-// render.js — the calm stage. The sentence theatre is the largest type on screen;
-// the steal meters sleep until the first charge makes them matter; the callback
-// strip wakes only when clause 2 begins; and the SEAL screen turns the winning
-// sentence into a poster — glue greyed, the ten chosen words in ink, arithmetic
-// in small print. Everything the judge sees is the sentence itself.
-import { SLOTS, sentenceDisplay, sentenceString } from './round.js';
-import { vexPortrait } from './rival.js';
-import { themesOf, THEME_PHRASE } from './score.js';
+// render.js — the stage. The sentence is the largest type on screen; gold
+// words are the player's, violet words are VEX's, glue words print grey.
+// The cover is a live fork, not a poster: a real first-turn choice with
+// priced tiles. The SEAL screen turns the finished sentence into a poster
+// and shows its working — every callback and alliteration that scored.
+
+import { SLOTS } from './round.js';
+import { cardName, cardBlurb } from './constraints.js';
+import { openWorlds, storyOf } from './score.js';
+import { sentenceText } from './preview.js';
 import { LEXICON_SIZE } from './lexicon.js';
 
-const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+export function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
 
-export function theatreHtml(round) {
-  const parts = sentenceDisplay(round.sentence);
-  const done = round.sentence.length >= 10;
-  let html = '<p class="theatre" aria-label="sentence so far">';
-  if (!parts.length) html += '<span class="theatre-empty">The sentence is empty. Your first word starts the story.</span>';
-  for (const p of parts) {
-    html += p.glue ? `<span class="glue">${esc(p.text)}</span> ` : `<span class="word ${p.who}">${esc(p.text)}</span> `;
+const GLUE_PRE = ['The ', '', '', '', '', '', '', '', '', ''];
+const GLUE_POST = [' ', ' the ', ' in the ', ' ', ' Then the ', ' ', ' a ', ' near the ', ' ', '.'];
+
+export function sentenceHtml(sentence, slotIdx, candidate = null) {
+  let out = '';
+  const last = slotIdx >= 0 ? slotIdx : 9;
+  for (let i = 0; i <= last; i++) {
+    const s = sentence[i];
+    out += `<span class="glue">${GLUE_PRE[i]}</span>`;
+    if (s) {
+      out += `<span class="word ${s.who}">${esc(s.entry.w.toLowerCase())}</span>`;
+    } else if (candidate && candidate.slotIdx === i) {
+      out += `<span class="word candidate">${esc(candidate.entry.w.toLowerCase())}</span>`;
+    } else if (i === slotIdx) {
+      out += `<span class="blank-slot">${SLOTS[i].key}?<span class="cursor"></span></span>`;
+    } else {
+      out += `<span class="word empty">…</span>`;
+    }
+    if (!(slotIdx >= 0 && i === slotIdx)) out += `<span class="glue">${GLUE_POST[i]}</span>`;
+    if (i === 4 && last > 4) out += '<br>';
   }
-  if (!done && parts.length) html += '<span class="cursor">▮</span>';
-  if (done) html += '<span class="period">.</span>';
-  return html + '</p>';
+  return out;
 }
 
-function slotRailHtml(round) {
-  return '<div class="slot-rail">' + SLOTS.map((s, i) => {
-    const cls = i < round.sentence.length ? 'filled' : i === round.sentence.length ? 'active' : 'todo';
-    const word = round.sentence[i]?.entry.w || '·';
-    return `<div class="slot ${cls}"><span class="slot-label">${s.label}</span><span class="slot-word">${esc(word)}</span></div>`;
-  }).join('') + '</div>';
+function pips(wins, cls) {
+  return `<span class="pips">${[0, 1].map((i) => `<span class="pip ${i < wins ? 'on ' + cls : ''}"></span>`).join('')}</span>`;
 }
 
-function chargeHtml(who, charges, label) {
-  const n = charges[who];
-  if (charges.player === 0 && charges.vex === 0) return ''; // calm stage: meters sleep until the first charge
-  const armed = n >= 2;
-  return `<div class="charge ${armed ? 'armed' : ''}"><span class="charge-label">${label} STEAL ${armed ? 'ARMED' : `charge ${n}/2`}</span><span class="charge-pips">${[0, 1].map((i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span><span class="charge-note">${armed ? 'next word: foil the echo or lose half your streak' : 'one more BOLD PICK arms the steal'}</span></div>`;
-}
-
-function callbackStripHtml(round) {
-  if (round.sentence.length < 5) return '<div class="cb-strip hidden"></div>';
-  const clause1Themes = [...new Set(round.sentence.slice(0, 5).flatMap((s) => themesOf(s.entry)))];
-  const claimedChips = clause1Themes.filter((t) => round.callbacks.find((c) => c.theme === t)).map((t) => {
-    const claimed = round.callbacks.find((c) => c.theme === t);
-    return `<span class="cb-chip claimed ${claimed.who}">${esc(claimed.word)} answered ${esc(claimed.answers)} · ${esc(THEME_PHRASE[t])}</span>`;
-  }).join('');
-  const open = clause1Themes.filter((t) => !round.callbacks.find((c) => c.theme === t));
-  const openChip = open.length ? `<span class="cb-chip open">still open: ${open.map((t) => t.toUpperCase()).join(' · ')} — answer one for +6</span>` : '';
-  return `<div class="cb-strip"><span class="cb-title">CLAUSE 2 ANSWERS CLAUSE 1</span>${claimedChips}${openChip || (claimedChips ? '' : '<span class="cb-chip open">no theme to answer yet</span>')}</div>`;
+function stealMeter(label, steal, active) {
+  const state = steal.armed ? 'armed' : (steal.charges > 0 ? 'charging' : 'dormant');
+  const note = steal.armed
+    ? `next word: foil the echo of ${steal.echoLetter} or lose half your streak`
+    : steal.charges > 0 ? `one more BOLD PICK arms it` : 'two BOLD PICKS arm it';
+  return `<div class="charge ${state} ${active ? '' : 'quiet'}">
+    <div class="charge-head"><span class="charge-label">${label}</span>
+    <span class="charge-pips">${[0, 1].map((i) => `<span class="cpip ${steal.armed || i < steal.charges ? 'on' : ''}"></span>`).join('')}</span></div>
+    <div class="charge-note">${note}</div></div>`;
 }
 
 function tilesHtml(round, previewIdx) {
   return '<div class="tiles" role="group" aria-label="word tiles">' + round.tiles.map((t, i) => {
-    const q = round.quoteTile(i);
-    const legal = q?.ok;
-    const bold = legal && q.bold > 0;
-    return `<button class="tile ${legal ? 'legal' : 'trap'} ${bold ? 'bold' : ''} ${t.stolen ? 'stolen' : ''} ${previewIdx === i ? 'previewing' : ''}" data-tile="${i}" ${t.stolen ? 'disabled' : ''}>
+    const q = t.quote;
+    const meta = t.stolen ? 'stolen by VEX'
+      : q.legal ? `+${q.paidTotal}${q.bold && !round.card.antiBold ? ' · BOLD · feeds STEAL' : ''}${q.price.callback ? ' · CALLBACK +6' : ''}`
+      : 'breaks the card';
+    return `<button class="tile ${q.legal ? 'legal' : 'trap'} ${q.bold ? 'bold' : ''} ${previewIdx === i ? 'previewing' : ''}" data-tile="${i}" ${t.stolen ? 'disabled' : ''}>
       <span class="tile-word">${esc(t.entry.w)}</span>
-      <span class="tile-meta">${t.stolen ? 'stolen by VEX' : legal ? `+${q.total}${bold ? ' · BOLD · feeds STEAL' : ''}${q.cb ? ' · CALLBACK +6' : ''}` : 'breaks the card'}</span>
-    </button>`;
+      <span class="tile-meta">${meta}</span></button>`;
   }).join('') + '</div>';
 }
 
-function coachHtml(round) {
-  if (round.roundNo !== 1 || round.suddenDeath || round.sentence.length >= 2 || round.done) return '';
-  const step = round.sentence.length === 0
-    ? 'Guided first turn: the lit slot is WHO and the gold card is this turn\'s rule. Hover a tile to see its exact price — plant a theme (sea, magic, royal…) that clause 2 can answer later for +6.'
-    : 'VEX answered. Same loop: slot + card, price first, then commit. The longest legal word is the BOLD PICK and earns a STEAL charge.';
-  return `<div class="coach"><span>GUIDED FIRST ROUND</span><p>${step}</p></div>`;
+function callbackStrip(round) {
+  if (round.slotIdx < 5) return '';
+  const open = openWorlds(round.sentence);
+  const claimed = round.claimedCallbacks.map((c) =>
+    `<span class="cb-chip claimed ${c.who}">${esc(c.byEntry.w)} answered ${esc(c.plantedBy.w)} · the ${esc(c.world)} answers</span>`).join('');
+  const openText = open.size
+    ? `<span class="cb-chip open">still open: ${[...open.keys()].map((w) => w.toUpperCase()).join(' · ')} — answer one for +6</span>`
+    : '';
+  return `<div class="cb-strip"><span class="cb-title">CLAUSE 2 ANSWERS CLAUSE 1</span>${claimed}${openText}</div>`;
 }
 
 function previewHtml(state) {
-  const { preview } = state;
-  if (!preview) return '<div class="preview idle"><p class="preview-line">Hover a tile — or type any word — to see its exact price before you commit.</p></div>';
-  if (!preview.ok) {
-    const sug = (preview.suggestions || []).map((s) => `<button class="suggest" data-suggest="${esc(s.word)}">${esc(s.word)}${s.near ? ' · did you mean?' : ''}</button>`).join('');
-    const reasons = (preview.reasons || []).map((r) => `<li class="${r.ok ? 'ok' : 'bad'}">${r.ok ? '✓' : '✗'} ${esc(r.text)}</li>`).join('');
-    return `<div class="preview miss"><p class="preview-line">${esc(preview.quote?.lines?.[0] || 'Not a legal play.')}</p><ul class="reasons">${reasons}</ul>${sug ? `<div class="suggestions">${sug}</div>` : ''}</div>`;
+  const { round, previewIdx, typedQuote } = state;
+  const q = typedQuote || (previewIdx != null ? round.tiles[previewIdx]?.quote : null);
+  if (!q) {
+    return `<div class="preview idle"><p class="preview-line">Hover a tile — or type any word — to see its exact price before you commit.</p></div>`;
   }
-  return `<div class="preview"><p class="preview-line">${esc(preview.lines[0])}</p>${preview.lines[1] ? `<p class="preview-line warn">${esc(preview.lines[1])}</p>` : ''}<p class="preview-next">${esc(preview.nextSentence)}</p></div>`;
+  const steal = (q.stealLines || []).map((l) => `<p class="preview-steal ${l.kind}">${esc(l.text)}</p>`).join('');
+  const reasons = q.legal ? '' : `<p class="preview-reasons">${(q.reasons || []).map((r) => `<span class="${r.ok ? 'ok' : 'bad'}">${r.ok ? '✓' : '✗'} ${esc(r.text)}</span>`).join(' · ')}</p>`;
+  return `<div class="preview">
+    <p class="preview-line">${esc(q.headline)}</p>${steal}${reasons}
+    <p class="preview-sentence">${esc(q.sentenceAfter || '')}</p></div>`;
 }
 
-export function playHtml(state) {
-  const { match, vexMood, vexText, message, typed, previewIdx } = state;
-  const round = match.round;
-  const slot = round.slot();
-  const playerTurn = round.turnWho() === 'player' && !round.done;
-  const wins = `<span class="pips">${[0, 1].map((i) => `<i class="${i < match.wins.player ? 'on you' : ''}"></i>`).join('')}</span> YOU <b>${round.pts.player}</b> · VEX <b>${round.pts.vex}</b> <span class="pips">${[0, 1].map((i) => `<i class="${i < match.wins.vex ? 'on vex' : ''}"></i>`).join('')}</span>`;
-  return `
+export function renderPlay(state) {
+  const { match, round, timeLeft, vexMood, vexText, message, typed, guided } = state;
+  const playerTurn = round.turn === 'player' && !round.over;
+  const slot = SLOTS[round.slotIdx] || SLOTS[9];
+  const timerPct = Math.max(0, Math.min(100, (timeLeft / 25) * 100));
+  const slotsRow = SLOTS.map((s, i) => {
+    const filled = round.sentence[i];
+    return `<span class="slot-chip ${i === round.slotIdx ? 'now' : ''} ${filled ? 'filled ' + filled.who : ''}"><small>${s.label}</small>${filled ? esc(filled.entry.w) : '·'}</span>`;
+  }).join('');
+  return `<div class="stage">
   <header class="topbar">
-    <div class="brand">LAST WORD <span>first to 2 rounds · 24 trap cards · one rival steals your streak</span></div>
-    <div class="scoreboard">${wins}<span class="round-tag">${round.suddenDeath ? 'SUDDEN DEATH' : `ROUND ${round.roundNo}`}</span><span class="strikes">strikes ${'✗'.repeat(round.strikes)}${'·'.repeat(Math.max(0, 3 - round.strikes))}</span></div>
-    <div class="timer"><div class="timer-fill" style="width:${Math.max(0, (round.timeLeft / round.timer) * 100)}%"></div><span>${Math.ceil(round.timeLeft)}s</span></div>
+    <div class="brand"><span class="brand-name">LAST WORD</span><span class="brand-sub">first to 2 rounds · 24 trap cards · one rival steals your streak</span></div>
+    <div class="scoreboard">${pips(match.wins.player, 'you')}<span class="score">YOU <b>${round.scores.player}</b> · VEX <b>${round.scores.vex}</b></span>${pips(match.wins.vex, 'vex')}
+    <span class="round-pill">ROUND ${match.roundNo}</span><span class="strikes">strikes ${'✕'.repeat(round.strikes)}${'·'.repeat(3 - round.strikes)}</span></div>
+    <div class="timer"><div class="timer-fill" style="width:${timerPct}%"></div><span class="timer-num">${Math.ceil(timeLeft)}s</span></div>
   </header>
-  <main class="stage">
-    <section class="left">
-      ${slotRailHtml(round)}
-      ${theatreHtml(round)}
+  <div class="slots-row">${slotsRow}</div>
+  <div class="play-grid">
+    <main class="play-main">
+      <div class="sentence">${sentenceHtml(round.sentence, round.slotIdx)}</div>
       <div class="turn-bar">
-        <span class="turn-slot">${slot ? slot.label : 'SEALED'} · ${round.done ? 'round sealed' : playerTurn ? 'your turn' : 'VEX is thinking…'}</span>
-        <span class="turn-card">TRAP CARD — <b>${esc(round.card.text)}</b> · ${esc(round.card.sub)} · +${round.card.pts}${round.card.antiBold ? ' · ANTI-BOLD: longest earns no bonus' : ''}</span>
-        <span class="turn-ask">${slot ? esc(slot.ask) : ''}</span>
+        <div class="trap-card"><span class="trap-label">TRAP CARD</span><span class="trap-name">${esc(cardName(round.card, round.cardCtx))}</span><span class="trap-blurb">${esc(cardBlurb(round.card, round.cardCtx))} · +${round.card.bonus}</span></div>
+        <div class="slot-prompt"><span class="slot-key">${slot.label}</span><span class="slot-q">${slot.prompt}</span><span class="turn-who">${playerTurn ? 'your turn' : 'VEX is thinking…'}</span></div>
       </div>
-      ${callbackStripHtml(round)}
-      ${tilesHtml(round, previewIdx)}
-      <div class="type-row">
+      ${callbackStrip(round)}
+      ${guided ? `<p class="coach">Guided first turn: the lit slot is WHO and the gold card is this turn's rule. Hover a tile to see its exact price — plant a theme (sea, magic, royal…) that clause 2 can answer later for +6.</p>` : ''}
+      ${tilesHtml(round, state.previewIdx)}
+      <div class="typed-row">
         <label for="typed">…or type any word from the ${LEXICON_SIZE}-word lexicon</label>
-        <input id="typed" type="text" value="${esc(typed || '')}" placeholder="type a word, Enter to play" autocomplete="off" ${playerTurn ? '' : 'disabled'}>
-        <button class="play-typed" data-action="play-typed" ${playerTurn ? '' : 'disabled'}>Play typed word</button>
+        <div class="typed-controls"><input id="typed" type="text" value="${esc(typed || '')}" placeholder="type a word, Enter to play" autocomplete="off" ${playerTurn ? '' : 'disabled'}>
+        <button class="play-typed" data-action="play-typed" ${playerTurn ? '' : 'disabled'}>Play typed word</button></div>
       </div>
-      ${coachHtml(round)}
       ${previewHtml(state)}
       ${message ? `<p class="message">${esc(message)}</p>` : ''}
-    </section>
-    <aside class="right">
-      <div class="vex-box">${vexPortrait(vexMood)}<div class="vex-speech"><span class="vex-name">VEX · ${esc(vexMood)}</span><p>${esc(vexText)}</p></div></div>
-      ${chargeHtml('player', round.charges, 'YOUR')}
-      ${chargeHtml('vex', round.charges, 'VEX')}
-      ${match.rounds.length ? `<div class="history"><h3>SEALED SENTENCES</h3>${match.rounds.map((r) => `<p class="hist-line">R${r.roundNo} ${r.suddenDeath ? '(SD) ' : ''}“${esc(r.sentence)}” <span>${r.pts.player}–${r.pts.vex}</span></p>`).join('')}</div>` : ''}
+    </main>
+    <aside class="rail">
+      <div class="vex-card">
+        <svg class="vex-face" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="10" width="48" height="44" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><path d="M14 12 L20 4 M50 12 L44 4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="28" r="3" fill="currentColor"/><circle cx="40" cy="28" r="3" fill="currentColor"/><path d="${vexMood === 'stung' ? 'M24 46 Q32 40 40 46' : 'M24 40 Q32 47 40 40'}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+        <div class="vex-text"><span class="vex-name">VEX · ${esc(vexMood)}</span><p>${esc(vexText)}</p></div>
+      </div>
+      ${stealMeter('YOUR STEAL ARMED'.replace(' ARMED', round.steal.vex.armed ? ' ARMED' : ''), round.steal.vex, true)}
+      ${stealMeter('VEX STEAL', round.steal.player, true)}
     </aside>
-  </main>`;
+  </div></div>`;
 }
 
-export function sealHtml(state, final) {
-  const { match } = state;
-  const r = match.rounds.at(-1) || match.round.summary();
-  const best = match.bestSentence || r;
-  const sentence = match.round.sentence.length ? match.round.sentence : [];
-  const poster = sentence.length ? sentenceDisplay(sentence).map((p) => p.glue ? `<span class="glue">${esc(p.text)}</span>` : `<span class="word ${p.who}">${esc(p.text)}</span>`).join(' ') + '<span class="period">.</span>' : esc(r.sentence);
-  const cbLines = (match.round.callbacks || r.callbacks || []).map((c) => `<li>${esc(c.word)} answered ${esc(c.answers)} — ${esc(c.phrase)} (+${c.pts}, ${c.who === 'player' ? 'you' : 'VEX'})</li>`).join('');
-  const pairs = (match.round.alliteration || r.alliteration || []).map((p) => `<li>${esc(p.pair)} alliteration (+4, ${p.who === 'player' ? 'you' : 'VEX'})</li>`).join('');
-  const headline = final
-    ? (match.winner === 'player' ? 'YOU TOOK THE LAST WORD' : 'VEX TOOK THE LAST WORD')
-    : (r.winner === 'player' ? 'ROUND SEALED — YOURS' : r.winner === 'vex' ? 'ROUND SEALED — VEX' : 'ROUND SEALED — DRAWN');
-  return `
-  <main class="seal">
-    <p class="seal-kicker">${final ? `MATCH ${match.wins.player}–${match.wins.vex} · FIRST TO 2 ROUNDS` : `ROUND ${r.roundNo} · ${r.pts.player}–${r.pts.vex}`}</p>
-    <h1>${headline}</h1>
-    <p class="poster">${poster}</p>
-    <p class="poster-note">10 chosen words (ink) · glue words printed for you (grey) · gold = yours, violet = VEX</p>
-    <div class="seal-cols">
-      <div><h3>WHY THIS SENTENCE SCORED</h3><ul>${cbLines || '<li>no callbacks this round</li>'}${pairs}</ul>
-      <p class="smallprint">Story score ${r.story} · points ${r.pts.player}–${r.pts.vex} · ${esc(r.reason || '')}</p></div>
-      <div><h3>BEST SENTENCE OF THE MATCH</h3><p class="best">“${esc(best.sentence)}”</p><p class="smallprint">story score ${best.story} — crowned by callbacks + alliteration, not by length</p></div>
-    </div>
-    ${final ? '<button class="big-btn" data-action="again">Play again</button>' : '<button class="big-btn" data-action="next-round">Next round</button>'}
-  </main>`;
-}
-
-export function coverHtml() {
-  return `
-  <main class="cover">
+export function renderCover(state) {
+  const c = state.cover;
+  const tiles = c.tiles.map((t) => `<span class="cover-tile ${t.cls}">${esc(t.w)}<small>${esc(t.meta)}</small></span>`).join('');
+  return `<div class="cover">
     <p class="cover-kicker">A SENTENCE DUEL AGAINST VEX, THE WORD-THIEF</p>
-    <h1>LAST WORD</h1>
+    <h1 class="cover-title">LAST WORD</h1>
     <p class="cover-sub">Build one sentence together. Steal the ending. First to 2 rounds wins.</p>
-    <div class="cover-live" aria-label="a duel in progress">
+    <div class="cover-card">
       <p class="cover-sentence">The <b class="you">octopus</b> <b class="vex">bewitches</b> the <span class="cover-blank">WHAT?</span> in the <b class="vex">cave</b> …</p>
-      <div class="cover-row">
-        <span class="cover-card">TRAP CARD · STARTS WITH S · +8</span>
-        <span class="cover-slot">YOUR TURN — WHAT · hover a tile: its price is exact</span>
-      </div>
-      <div class="cover-tiles">
-        <span class="cover-tile pick">STAR<small>+24 · plants SKY — clause 2 can answer +6</small></span>
-        <span class="cover-tile">SWORD<small>+31 · BOLD PICK — feeds the STEAL</small></span>
-        <span class="cover-tile trap">KNIGHT<small>breaks the card — costs a strike</small></span>
-      </div>
+      <div class="cover-row"><span class="cover-trap">TRAP CARD · ${esc(c.cardName)} · +${c.cardBonus}</span><span class="cover-slot">YOUR TURN — WHAT · hover a tile: its price is exact</span></div>
+      <div class="cover-tiles">${tiles}</div>
       <p class="cover-fork">Then clause 2 answers clause 1 — and two BOLD PICKs arm VEX's STEAL: foil the echo, or lose half your streak.</p>
     </div>
     <div class="cover-rules">
@@ -175,5 +156,60 @@ export function coverHtml() {
     </div>
     <button class="big-btn" data-action="start">Start the duel</button>
     <p class="cover-foot">Keyboard + mouse · 25-second turns · first round guided · no account, no network</p>
-  </main>`;
+  </div>`;
+}
+
+export function renderSeal(state) {
+  const { match, round } = state;
+  const story = round.story || storyOf(round.sentence);
+  const winnerName = round.winner === 'player' ? 'YOU' : 'VEX';
+  const lines = story.lines.length
+    ? story.lines.map((l) => `<li>${esc(l.text)} (+${l.points}, ${l.who === 'player' ? 'you' : 'VEX'})</li>`).join('')
+    : '<li>no callbacks this round</li>';
+  return `<div class="seal">
+    <p class="seal-kicker">ROUND ${match.roundNo} · ${round.scores.player}–${round.scores.vex} · ${esc(round.endReason || '')}</p>
+    <h2 class="seal-title">ROUND SEALED — ${winnerName}</h2>
+    <p class="seal-sentence">${sentenceHtml(round.sentence, -1)}</p>
+    <p class="seal-legend">10 chosen words (ink) · glue words printed for you (grey) · gold = yours, violet = VEX</p>
+    <div class="seal-cards">
+      <div class="seal-card"><h3>WHY THIS SENTENCE SCORED</h3><ul>${lines}</ul>
+      <p class="seal-meta">Story score ${story.total} · points ${round.scores.player}–${round.scores.vex} · ${esc(round.endReason || '')}</p></div>
+      <div class="seal-card"><h3>BEST SENTENCE OF THE MATCH</h3>
+      <p class="best">“${esc(sentenceText(round.sentence, 10))}”</p>
+      <p class="seal-meta">story score ${story.total} — crowned by callbacks + alliteration, not by length</p></div>
+    </div>
+    <button class="big-btn" data-action="next">${match.over ? 'See the match' : 'Next round'}</button>
+  </div>`;
+}
+
+export function renderEnd(state) {
+  const { match } = state;
+  const best = match.bestSentence();
+  const last = match.rounds[match.rounds.length - 1];
+  const story = best ? best.story : storyOf(last.sentence);
+  const lines = story.lines.length
+    ? story.lines.map((l) => `<li>${esc(l.text)} (+${l.points}, ${l.who === 'player' ? 'you' : 'VEX'})</li>`).join('')
+    : '<li>no callbacks this match</li>';
+  const title = match.winner === 'player' ? 'YOU TOOK THE LAST WORD' : 'VEX TOOK THE LAST WORD';
+  return `<div class="seal end">
+    <p class="seal-kicker">MATCH ${match.wins.player}–${match.wins.vex} · FIRST TO 2 ROUNDS</p>
+    <h2 class="seal-title">${title}</h2>
+    <p class="seal-sentence">${sentenceHtml(last.sentence, -1)}</p>
+    <p class="seal-legend">10 chosen words (ink) · glue words printed for you (grey) · gold = yours, violet = VEX</p>
+    <div class="seal-cards">
+      <div class="seal-card"><h3>WHY THIS SENTENCE SCORED</h3><ul>${lines}</ul>
+      <p class="seal-meta">Story score ${story.total} · points ${last.scores.player}–${last.scores.vex} · more points</p></div>
+      <div class="seal-card"><h3>BEST SENTENCE OF THE MATCH</h3>
+      <p class="best">“${esc(sentenceText(best.round.sentence, 10))}”</p>
+      <p class="seal-meta">story score ${story.total} — crowned by callbacks + alliteration, not by length</p></div>
+    </div>
+    <button class="big-btn" data-action="again">Play again</button>
+  </div>`;
+}
+
+export function render(state) {
+  if (state.screen === 'cover') return renderCover(state);
+  if (state.screen === 'seal') return renderSeal(state);
+  if (state.screen === 'end') return renderEnd(state);
+  return renderPlay(state);
 }

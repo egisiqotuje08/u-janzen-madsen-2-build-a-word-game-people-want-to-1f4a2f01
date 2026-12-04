@@ -1,32 +1,29 @@
-// input.js — mouse and keyboard wiring. Tile clicks play, hovers preview the exact
-// price, typing prices the typed word live (legal, near-miss, or refused with the
-// nearest legal words), and keys 1–6 pick tiles. All decisions stay in round.js;
-// this module only translates gestures into calls.
-export function bindInput(root, hooks) {
-  root.addEventListener('click', (e) => {
-    const tile = e.target.closest('[data-tile]');
-    if (tile) { hooks.playTile(Number(tile.dataset.tile)); return; }
-    const sug = e.target.closest('[data-suggest]');
-    if (sug) { hooks.playSuggestion(sug.dataset.suggest); return; }
-    const act = e.target.closest('[data-action]');
-    if (act) hooks.action(act.dataset.action);
-  });
+// input.js — hands on the game. Hovering a tile asks the theatre for its
+// price; clicking commits it; typing prices the typed word live; keys 1–6
+// pick tiles; Enter plays the typed word. This file only forwards intent —
+// every decision lives in round.js, every price in score.js.
+
+export function wireInput(root, handlers) {
   root.addEventListener('mouseover', (e) => {
     const tile = e.target.closest('[data-tile]');
-    if (tile) hooks.previewTile(Number(tile.dataset.tile));
+    if (tile) handlers.onHover(Number(tile.dataset.tile));
   });
-  root.addEventListener('focusin', (e) => {
+  root.addEventListener('click', (e) => {
     const tile = e.target.closest('[data-tile]');
-    if (tile) hooks.previewTile(Number(tile.dataset.tile));
+    if (tile && !tile.disabled) { handlers.onTile(Number(tile.dataset.tile)); return; }
+    const btn = e.target.closest('[data-action]');
+    if (btn && !btn.disabled) handlers.onAction(btn.dataset.action);
   });
   root.addEventListener('input', (e) => {
-    if (e.target.id === 'typed') hooks.typeWord(e.target.value);
+    if (e.target.id === 'typed') handlers.onTyped(e.target.value);
   });
   root.addEventListener('keydown', (e) => {
     if (e.target.id === 'typed') {
-      if (e.key === 'Enter') { e.preventDefault(); hooks.playTyped(); }
+      if (e.key === 'Enter') { e.preventDefault(); handlers.onAction('play-typed'); }
       return;
     }
-    if (/^[1-6]$/.test(e.key)) hooks.playTile(Number(e.key) - 1);
+    const n = Number(e.key);
+    if (n >= 1 && n <= 6) handlers.onTile(n - 1);
+    if (e.key === 'Enter') handlers.onAction('confirm');
   });
 }
