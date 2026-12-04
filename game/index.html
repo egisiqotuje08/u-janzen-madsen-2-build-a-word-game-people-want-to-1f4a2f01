@@ -36,9 +36,9 @@
   .panel{background:linear-gradient(180deg,var(--panel2),var(--panel));border:2px solid var(--line);border-radius:16px;padding:10px 12px}
   .panel h2{margin:0 0 6px;font-size:13px;letter-spacing:2px;color:var(--gold)}
   /* how to */
-  #howto{font-size:13px;line-height:1.42}
+  #howto{font-size:14px;line-height:1.45}
   #howto ol{margin:3px 0 6px;padding-left:18px}
-  #howto li{margin:4px 0}
+  #howto li{margin:5px 0}
   #howto .twist{background:#2a2f63;border:1px dashed var(--gold);border-radius:10px;padding:6px 8px;font-weight:700}
   #howto .keys{color:var(--muted);font-size:12px;margin-top:6px}
   kbd{background:#0d1026;border:1px solid var(--line);border-bottom-width:3px;border-radius:5px;padding:0 5px;font-family:inherit;font-weight:800;color:var(--paper)}
@@ -83,20 +83,20 @@
   #preview.bad{border-color:var(--pink-d);box-shadow:0 5px 0 #4d0a22}
   .pv-head{display:flex;justify-content:space-between;font-size:11px;font-weight:900;letter-spacing:2px;color:#8a5a00}
   .pv-hint{color:#8a7a52;letter-spacing:.5px}
-  .pv-line{font-size:26px;font-weight:800;line-height:1.3;margin-top:2px}
-  .pv-before{color:#7a7396;font-size:17px}
+  .pv-line{font-size:30px;font-weight:800;line-height:1.28;margin-top:2px}
+  .pv-before{color:#7a7396;font-size:18px}
   .pv-glue{color:#6b6486;font-weight:700}
   .pv-answered{border-bottom:4px solid var(--gold);border-radius:4px;padding:0 2px}
   .pv-you{color:#0a6b4f} .pv-vex{color:#c2185b}
   .pv-blank{color:#8a5a00;border-bottom:4px dashed #8a5a00;padding:0 4px}
-  .pv-new{background:var(--gold);color:#231400;border-radius:9px;padding:1px 10px;font-size:33px;font-weight:900;box-shadow:0 3px 0 #7a4d00}
-  .pv-compact{font-size:16.5px;font-weight:900;color:#23204a;margin-top:4px;line-height:1.3}
+  .pv-new{background:var(--gold);color:#231400;border-radius:9px;padding:1px 10px;font-size:39px;font-weight:900;box-shadow:0 3px 0 #7a4d00}
+  .pv-compact{font-size:18px;font-weight:900;color:#23204a;margin-top:4px;line-height:1.3}
   /* SEAL: the finished sentence is the trophy — biggest type on the page, arithmetic small beneath */
   .pv-seal-hero{font-size:35px;font-weight:900;line-height:1.22;margin-top:3px}
   .pv-seal-arith{font-size:13.5px;font-weight:800;color:#5a4a7a;margin-top:4px;line-height:1.3}
   .pv-vexline{font-size:12.5px;font-weight:800;color:#a1144f;margin-top:2px}
   /* feedback: one short line — the preview carries the pricing now */
-  #feedback{border-radius:12px;padding:5px 12px;font-size:14px;font-weight:800;min-height:32px;display:flex;align-items:center;gap:9px;border:2px solid var(--line);background:var(--panel);line-height:1.28}
+  #feedback{border-radius:12px;padding:5px 12px;font-size:15.5px;font-weight:800;min-height:34px;display:flex;align-items:center;gap:9px;border:2px solid var(--line);background:var(--panel);line-height:1.28}
   #feedback.good{border-color:var(--teal-d);background:#0c2b21;color:#c8ffe9}
   #feedback.bad{border-color:var(--pink-d);background:#33101f;color:#ffd7e4}
   #feedback .scorepop{font-size:21px;color:var(--gold);font-weight:900}
@@ -139,6 +139,28 @@
   .cpip.full{background:var(--pink);border-color:#ffd7e4;box-shadow:0 0 8px var(--pink);clip-path:polygon(0 0,100% 0,100% 62%,74% 100%,0 100%)}
   #chargeHint{font-size:11px;font-weight:800;color:#ffd7e4}
   #stealNote{font-size:12px;color:var(--pink);font-weight:800;margin-top:4px;min-height:15px}
+  /* title screen: the whole game in one glance — giant title, the hero fork priced
+     both ways, three rules. What a first-time player (and a screenshot) reads first. */
+  #titleScreen{position:fixed;inset:0;background:radial-gradient(1200px 700px at 50% -10%,#2a3170 0%,var(--ink) 60%);display:none;align-items:center;justify-content:center;z-index:11}
+  #titleScreen.show{display:flex}
+  #tsCard{max-width:980px;width:94%;text-align:center;padding:10px 20px}
+  #tsTitle{font-size:92px;font-weight:900;letter-spacing:2px;line-height:1;color:var(--gold);text-shadow:0 5px 0 #7a4d00;margin:0}
+  #tsTag{font-size:21px;font-weight:800;color:var(--paper);margin:8px 0 14px}
+  #tsHero{background:repeating-linear-gradient(180deg,#f9efdb 0 31px,#f3e3c2 31px 32px),linear-gradient(180deg,#f9efdb,#f1dfbc);border:3px solid var(--gold);border-radius:18px;box-shadow:0 6px 0 #7a4d00;color:#23204a;padding:12px 20px 14px}
+  #tsHeroHead{display:flex;justify-content:space-between;font-size:12px;font-weight:900;letter-spacing:2px;color:#8a5a00}
+  #tsSentence{font-size:42px;font-weight:900;line-height:1.25;margin-top:4px}
+  #tsSentence .pv-new{font-size:48px}
+  #tsPrice{font-size:20px;font-weight:900;margin-top:6px;line-height:1.3}
+  #tsFork{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .ts-chip{border-radius:12px;padding:8px 10px;font-size:19px;font-weight:900;line-height:1.25}
+  .ts-chip.collects{background:#33101f;color:#ffd7e4;border:2px solid var(--pink-d)}
+  .ts-chip.foil{background:#0c2b21;color:#c8ffe9;border:2px solid var(--teal-d)}
+  .ts-chip small{display:block;font-size:13.5px;font-weight:800;opacity:.85}
+  #tsRules{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-top:14px;text-align:left}
+  .ts-rule{background:linear-gradient(180deg,var(--panel2),var(--panel));border:2px solid var(--line);border-radius:14px;padding:10px 13px;font-size:16.5px;font-weight:700;line-height:1.4}
+  .ts-rule b{color:var(--gold)}
+  #tsPlay{font-size:24px;padding:13px 42px;margin-top:16px;border-radius:14px}
+  #tsFoot{font-size:13.5px;font-weight:800;color:var(--muted);margin-top:9px;letter-spacing:.5px}
   /* end overlay */
   #overlay{position:fixed;inset:0;background:rgba(6,8,24,.86);display:none;align-items:center;justify-content:center;z-index:10}
   #overlay.show{display:flex}
@@ -172,14 +194,14 @@
     <section class="panel" id="howto">
       <h2>HOW TO PLAY</h2>
       <ol>
-        <li>Build <b>one sentence</b> with VEX — one word each turn. <b>Win 2 rounds to take the match;</b> a tied round is <b>drawn</b>.</li>
-        <li>Fit the glowing slot (<b>WHO · DOES · WHAT…</b>) + gold <b>TRAP CARD</b>. <b>Hover to preview the sentence — click to play.</b></li>
-        <li>Longest legal word = <b>★ BOLD PICK</b> — but it feeds VEX's <b>STEAL CHARGE</b>. At 2 the steal is <b>ARMED</b>: foil it with a word VEX can't echo.</li>
-        <li><b>Clause 2 answers clause 1:</b> sharing its world (sea, magic, royal…) earns <b>⟲ CALLBACK +6</b>; each theme pays once — race VEX. Two callbacks = <b>STORY +8</b>. Answering words never bold: <b>greed or meaning.</b></li>
-        <li><b>Anti-bold cards</b> pay shorter words more. Same-letter neighbours <b>♪ +4</b>. <b>10th word +10 LAST WORD</b>. <b>3 mistakes</b> (illegal word or timeout) <b>= round lost.</b></li>
+        <li><b>One sentence, one word each turn.</b> Win <b>2 rounds</b> = match; a tied round is <b>drawn</b>.</li>
+        <li>Fit the glowing slot + gold <b>TRAP CARD</b>. <b>Hover previews the sentence — click plays.</b></li>
+        <li>Longest word = <b>★ BOLD PICK</b>, feeds VEX's <b>STEAL CHARGE</b>. At 2: <b>ARMED</b> — foil it with a word she can't echo.</li>
+        <li><b>Clause 2 answers clause 1</b> (sea, magic, royal…): <b>⟲ CALLBACK +6</b>, twice = <b>STORY +8</b>. Answering words never bold.</li>
+        <li><b>Anti-bold cards</b> pay shorter words more. Same-letter neighbours <b>♪ +4</b> · <b>10th word +10</b> · <b>3 mistakes lose the round.</b></li>
       </ol>
-      <div class="twist">THE TWIST: fight over the next word of a shared sentence — greed feeds the thief, and the second clause answers the first.</div>
-      <div class="keys">Keys <kbd>1</kbd>–<kbd>6</kbd> preview, again to play — or type a word. Match: first to 2 rounds; level after 3 → most points; still level → one sudden-death sentence (points, callbacks, then you).</div>
+      <div class="twist">THE TWIST: greed feeds the thief — and the second clause answers the first.</div>
+      <div class="keys">Keys <kbd>1</kbd>–<kbd>6</kbd> preview, again to play — or type a word. Level after 3 rounds → most points; still level → one sudden-death sentence.</div>
     </section>
     <section id="stage">
       <div id="sentenceWrap">
@@ -218,6 +240,25 @@
       <div id="stealNote"></div>
     </section>
   </main>
+</div>
+<div id="titleScreen">
+  <div id="tsCard">
+    <p id="tsTitle">LAST WORD</p>
+    <div id="tsTag">One sentence. Two authors. Only one gets the last word.</div>
+    <div id="tsHero">
+      <div id="tsHeroHead"><span>SAY THE SENTENCE — YOUR WORD DECIDES IT</span><span>⚠ STEAL ARMED</span></div>
+      <div id="tsSentence"></div>
+      <div id="tsPrice"></div>
+      <div id="tsFork"></div>
+    </div>
+    <div id="tsRules">
+      <div class="ts-rule"><b>1 ·</b> Take turns adding <b>one word</b> to one shared sentence — fit the glowing slot and the gold trap card.</div>
+      <div class="ts-rule"><b>2 ·</b> Clause 2 answers clause 1: <b>CALLBACK +6</b>, twice is <b>STORY +8</b>. Meaning pays — but never bold.</div>
+      <div class="ts-rule"><b>3 ·</b> Greedy words feed <b>VEX's steal</b>. Starve it with a word she can't echo — or pay.</div>
+    </div>
+    <button class="btn" id="tsPlay">▶ PLAY THE DUEL</button>
+    <div id="tsFoot">FIRST TO 2 ROUNDS · 24 TRAP CARDS · KEYS 1–6 OR TYPE A WORD</div>
+  </div>
 </div>
 <div id="overlay">
   <div id="endcard">

@@ -12,6 +12,22 @@ let lastCardId = '';
 let lastSentenceLen = -1;
 
 export function render(st) {
+  // Title screen: giant title + the hero fork, priced both ways, from live state.
+  const ts = $('titleScreen');
+  if (st.titleScreen) {
+    ts.classList.add('show');
+    const pv = st.previewEntry ? previewFor(st, st.previewEntry) : null;
+    if (pv) {
+      $('tsSentence').innerHTML = pv.after.map((p) => `<span class="pv-${p.kind}">${p.text}</span>`).join(' ') + ' <span class="pv-glue">…</span>';
+      $('tsPrice').textContent = pv.line;
+    }
+    if (st.titleFork) {
+      const f = st.titleFork;
+      $('tsFork').innerHTML = `<div class="ts-chip collects">${f.cb} +${f.cbPts} — COLLECTS<small>${f.cbNote}</small></div>
+        <div class="ts-chip foil">${f.foil} +${f.foilPts} — FOIL<small>${f.foilNote}</small></div>`;
+    }
+  } else ts.classList.remove('show');
+
   $('youScore').textContent = st.youScore;
   $('vexScore').textContent = st.vexScore;
   $('roundLabel').textContent = st.round >= 4 ? 'SUDDEN DEATH' : `ROUND ${st.round} · FIRST TO 2`;

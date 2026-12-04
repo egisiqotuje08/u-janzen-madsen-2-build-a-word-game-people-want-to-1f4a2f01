@@ -11,6 +11,18 @@ const seed = Number(params.get('seed') || 7);
 const shot = params.get('shot');
 let st = newMatch(seed);
 if (shot) applyShot(st, shot);
+// Real play opens on the title screen: the hero fork staged as a live demo of the
+// game's central decision. PLAY starts a fresh match — the demo never leaks into it.
+else applyShot(st, 'cover');
+
+document.getElementById('tsPlay').addEventListener('click', () => {
+  Object.assign(st, newMatch(seed));
+  st.titleScreen = false;
+  sfx('flip'); render(st); inputCtl.focusInput();
+});
+document.addEventListener('keydown', (e) => {
+  if (st.titleScreen && (e.key === 'Enter' || e.key === ' ')) document.getElementById('tsPlay').click();
+});
 
 const inputCtl = bindInput(st, {
   onPreview(entry) {
@@ -72,7 +84,7 @@ let last = performance.now();
 function loop(now) {
   const dt = (now - last) / 1000; last = now;
   if (!shot) advanceSeal(now);
-  if (!shot && st.phase === 'play' && st.turn === 'you') {
+  if (!shot && !st.titleScreen && st.phase === 'play' && st.turn === 'you') {
     const strikesBefore = st.strikes;
     tick(st, dt);
     if (st.strikes !== strikesBefore) sfx('bad');
@@ -84,4 +96,4 @@ requestAnimationFrame(loop);
 
 window.__st = st; // playtest hook: lets the CDP harness read state (harmless in normal play)
 render(st);
-if (!shot) inputCtl.focusInput();
+if (!shot && !st.titleScreen) inputCtl.focusInput();

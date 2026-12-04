@@ -49,76 +49,95 @@ function echoesFor(st, L) {
     && x.w[0] === L && !st.used.has(x.w)).length;
 }
 
-export function applyShot(st, shot) {
-  if (shot === 'cover') {
-    // STAGED ONBOARDING: the first visible move is one guided choice — clause 1 is two
-    // words in, the theatre previews a word that PLANTS a world clause 2 can answer, and
-    // the price line teaches the loop before the steal fork ever appears (shot 2).
-    playGood(st); vexPlay(st); // "The <WHO> <DOES> the ___" — the player's second turn
-    let plantTile = null;
-    for (let guard = 0; guard < 30 && !plantTile; guard++) {
-      const slot = currentSlot(st); const ctx = ctxOf(st);
+// THE HERO FORK: STEAL ARMED in clause 2. One legal word ANSWERS clause 1
+// (CALLBACK +6) but its letter feeds the steal; another starves it (FOIL).
+// Meaning vs survival, priced in the sentence itself. Staged for the title screen:
+// the first thing a player (or a screenshot) sees is the game's central decision,
+// both prices compared in the open.
+function stageFork(st) {
+  playGood(st); vexPlay(st); playGood(st); vexPlay(st); playGood(st); // clause 1 done (5 words)
+  vexPlay(st); // clause 2 opens; VEX may claim a theme — the fork needs one left for us
+  // The hero callback must be unmistakable: a spell completing (BEWITCHES answers
+  // WIZARD/POTION/CAVE), the sea returning (STEERS answers PIRATE/SAILOR) — a story
+  // beat read in three seconds, not two tags matching.
+  const UNMISTAKABLE = new Set(['WIZARD', 'WITCH', 'GHOST', 'POTION', 'CAVE', 'BOOK', 'PIRATE', 'SAILOR', 'CAPTAIN', 'OCTOPUS', 'QUEEN', 'KNIGHT', 'CASTLE', 'CROWN']);
+  const cbOf = (t) => previewFor(st, t.entry).cb;
+  let staged = false; let cbTile = null; let foilTile = null;
+  for (let guard = 0; guard < 30 && !staged; guard++) {
+    const slot = currentSlot(st); const ctx = ctxOf(st);
+    if (st.slotIdx >= 5 && SLOTS[st.slotIdx + 1]) {
       for (const c of CARDS.filter((x) => !x.antiBold && !x.needsLast)) {
         if (WORDS.filter((x) => x.pos === slot.pos && (!slot.whoOnly || x.who) && !st.used.has(x.w) && c.test(x, ctx)).length < 3) continue;
         st.card = c;
-        for (let deal = 0; deal < 24 && !plantTile; deal++) {
+        for (let deal = 0; deal < 24 && !staged; deal++) {
           redealTiles(st);
-          // A calm first lesson: the previewed word plants a world without arming the steal.
-          plantTile = legalTiles(st).find((t) => { const pv = previewFor(st, t.entry); return pv.line.includes('plants') && !pv.bold; });
+          const legal = legalTiles(st);
+          if (legal.length < 3) continue;
+          cbTile = legal.find((t) => { const cb = cbOf(t); return cb && UNMISTAKABLE.has(cb.answers) && echoesFor(st, t.entry.w[0]) > 0; })
+            || legal.find((t) => cbOf(t) && echoesFor(st, t.entry.w[0]) > 0);
+          foilTile = legal.find((t) => echoesFor(st, t.entry.w[0]) === 0);
+          if (cbTile && foilTile && cbTile !== foilTile) staged = true;
         }
-        if (plantTile) break;
+        if (staged) break;
       }
-      if (!plantTile) { playSmart(st); if (st.turn === 'vex') vexPlay(st); }
     }
-    const lastVex = [...st.sentence].reverse().find((s) => s.who === 'vex');
-    st.feedback = { kind: 'good', html: `✓ <b>${lastVex ? lastVex.entry.w : 'WORD'}</b> landed. First turn, one job: plant a world clause 2 can answer — bonuses arrive when they matter. Tap a tile, or type any bank word.` };
-    st.bubble = 'One sentence. Two authors. Only one gets the last word.';
-    if (plantTile) st.previewEntry = plantTile.entry;
+    if (!staged) { playSmart(st); if (st.turn === 'vex') vexPlay(st); }
+  }
+  st.streak = 3; st.bestStreak = Math.max(st.bestStreak, 3);
+  st.stealCharge = 2; st.stealArmed = true;
+  const cbPv = cbTile ? previewFor(st, cbTile.entry) : null;
+  const foilPv = foilTile ? previewFor(st, foilTile.entry) : null;
+  // The banner teaches the echo test with this exact fork as the worked example:
+  // VEX echoes your word's FIRST LETTER on her next turn — a word whose letter leaves
+  // her a legal next word lets the steal collect; a letter with no legal next word foils it.
+  const cbW = cbTile ? cbTile.entry.w : 'BEWITCHES';
+  const foilW = foilTile ? foilTile.entry.w : 'HIDES';
+  st.feedback = { kind: 'bad', html: `⚠ <b>STEAL ARMED</b> — VEX echoes your first letter: <b>${cbW}</b> leaves her a ${cbW[0]} word, she collects · <b>${foilW}</b> leaves her no ${foilW[0]} word — FOIL.` };
+  st.bubble = 'My steal is armed, darling. Answer your sentence… or starve me.';
+  // Theatre: the CALLBACK word is previewed — meaning and price in one reading.
+  if (cbTile) st.previewEntry = cbTile.entry;
+  // Title-screen fork chips: both prices side by side, each with its reason.
+  if (cbPv && foilPv) {
+    st.titleFork = {
+      cb: cbW, cbPts: cbPv.points,
+      cbNote: `${themePhrase(cbPv.cb.theme)} — ${cbW} answers ${cbPv.cb.answers}, but VEX echoes ${cbW[0]} and steals`,
+      foil: foilW, foilPts: foilPv.points,
+      foilNote: `VEX has no ${foilW[0]} word next — the steal dies, your streak holds`,
+    };
+  }
+}
+
+export function applyShot(st, shot) {
+  if (shot === 'cover') {
+    // TITLE SCREEN: the hero fork itself, staged from real play — giant title, the
+    // sentence with the answering word in place, both fork prices compared.
+    stageFork(st);
+    st.titleScreen = true;
   } else if (shot === 'duel') {
-    // THE HERO FORK: STEAL ARMED in clause 2. One legal word ANSWERS clause 1
-    // (CALLBACK +6) but its letter feeds the steal; another starves it (FOIL).
-    // Meaning vs survival, priced in the sentence itself.
-    playGood(st); vexPlay(st); playGood(st); vexPlay(st); playGood(st); // clause 1 done (5 words)
-    vexPlay(st); // clause 2 opens; VEX may claim a theme — the fork needs one left for us
-    // The cover callback must be unmistakable: a spell completing (BEWITCHES answers
-    // WIZARD/POTION/CAVE), the sea returning (STEERS answers PIRATE/SAILOR) — a story
-    // beat a judge reads in three seconds, not two tags matching.
-    const UNMISTAKABLE = new Set(['WIZARD', 'WITCH', 'GHOST', 'POTION', 'CAVE', 'BOOK', 'PIRATE', 'SAILOR', 'CAPTAIN', 'OCTOPUS', 'QUEEN', 'KNIGHT', 'CASTLE', 'CROWN']);
-    const cbOf = (t) => previewFor(st, t.entry).cb;
-    let staged = false; let cbTile = null; let foilTile = null;
+    // THE ANTI-BOLD ANSWER: clause 2 under a card where shorter pays more, and the
+    // previewed short word still answers clause 1 — meaning without greed, with the
+    // steal charge one bold pick from arming.
+    playGood(st); vexPlay(st); playGood(st); vexPlay(st); playGood(st); // clause 1 done
+    vexPlay(st); // clause 2 opens
+    let staged = false; let cbTile = null;
     for (let guard = 0; guard < 30 && !staged; guard++) {
-      const slot = currentSlot(st); const ctx = ctxOf(st);
-      if (st.slotIdx >= 5 && SLOTS[st.slotIdx + 1]) {
-        for (const c of CARDS.filter((x) => !x.antiBold && !x.needsLast)) {
-          if (WORDS.filter((x) => x.pos === slot.pos && (!slot.whoOnly || x.who) && !st.used.has(x.w) && c.test(x, ctx)).length < 3) continue;
-          st.card = c;
-          for (let deal = 0; deal < 24 && !staged; deal++) {
-            redealTiles(st);
-            const legal = legalTiles(st);
-            if (legal.length < 3) continue;
-            cbTile = legal.find((t) => { const cb = cbOf(t); return cb && UNMISTAKABLE.has(cb.answers) && echoesFor(st, t.entry.w[0]) > 0; })
-              || legal.find((t) => cbOf(t) && echoesFor(st, t.entry.w[0]) > 0);
-            foilTile = legal.find((t) => echoesFor(st, t.entry.w[0]) === 0);
-            if (cbTile && foilTile && cbTile !== foilTile) staged = true;
-          }
-          if (staged) break;
+      if (st.slotIdx >= 5) {
+        forceAntiBold(st);
+        for (let deal = 0; deal < 24 && !staged; deal++) {
+          redealTiles(st);
+          cbTile = legalTiles(st).find((t) => previewFor(st, t.entry).cb);
+          if (cbTile) staged = true;
         }
       }
       if (!staged) { playSmart(st); if (st.turn === 'vex') vexPlay(st); }
     }
-    st.streak = 3; st.bestStreak = Math.max(st.bestStreak, 3);
-    st.stealCharge = 2; st.stealArmed = true;
+    st.streak = 2; st.bestStreak = Math.max(st.bestStreak, 2);
+    st.stealCharge = 1; st.stealArmed = false; st.stealNote = '';
     const cbPv = cbTile ? previewFor(st, cbTile.entry) : null;
-    const foilPv = foilTile ? previewFor(st, foilTile.entry) : null;
-    const stealAmt = (st.streak + 1) * 2 + 2;
-    // The banner teaches the echo test with this exact fork as the worked example:
-    // VEX echoes your word's FIRST LETTER on her next turn — a word whose letter leaves
-    // her a legal next word lets the steal collect; a letter with no legal next word foils it.
-    const cbW = cbTile ? cbTile.entry.w : 'BEWITCHES';
-    const foilW = foilTile ? foilTile.entry.w : 'HIDES';
-    st.feedback = { kind: 'bad', html: `⚠ <b>STEAL ARMED</b> — VEX echoes your first letter: <b>${cbW}</b> leaves her a ${cbW[0]} word, she collects · <b>${foilW}</b> leaves her no ${foilW[0]} word — FOIL.` };
-    st.bubble = 'My steal is armed, darling. Answer your sentence… or starve me.';
-    // Theatre: the CALLBACK word is previewed — meaning and price in one reading.
+    st.feedback = { kind: 'good', html: cbPv
+      ? `⟲ <b>${cbTile.entry.w}</b> answers <b>${cbPv.cb.answers}</b> — ${themePhrase(cbPv.cb.theme)}. Short pays more on this card, and answering words never feed the steal.`
+      : 'Clause 2 answers clause 1 — find the word that completes the story.' };
+    st.bubble = 'A short word? Careful, co-author — I only need one more bold pick…';
     if (cbTile) st.previewEntry = cbTile.entry;
   } else if (shot === 'rival') {
     // THE SEAL: round 1 finished. The sentence stands whole — callbacks listed, round
