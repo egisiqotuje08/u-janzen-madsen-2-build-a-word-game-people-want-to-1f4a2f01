@@ -72,6 +72,8 @@ function stealBar(round) {
     return `<span class="steal-side ${steal.armed ? 'armed' : ''}"><span class="steal-label">${label}</span> ${pips} ${note}</span>`;
   };
   const anyArmed = round.steal.vex.armed || round.steal.player.armed;
+  const anyCharge = round.steal.vex.charges > 0 || round.steal.player.charges > 0;
+  if (!anyArmed && !anyCharge) return ''; // appears only once a steal is in play
   return `<div class="steal-bar ${anyArmed ? 'hot' : 'quiet'}">${side('YOUR STEAL', round.steal.vex, 'VEX must')}<span class="steal-sep">·</span>${side("VEX'S STEAL", round.steal.player, 'you must')}</div>`;
 }
 
@@ -134,6 +136,7 @@ export function renderPlay(state) {
       <div class="sentence">${sentenceHtml(round.sentence, round.slotIdx)}</div>
       ${tugRibbon(round.sentence, round.slotIdx)}
       ${stealBar(round)}
+      ${message ? `<p class="message">${esc(message)}</p>` : ''}
       <div class="turn-bar">
         <div class="trap-card"><span class="trap-label">TRAP CARD</span><span class="trap-name">${esc(cardName(round.card, round.cardCtx))}</span><span class="trap-blurb">${esc(cardBlurb(round.card, round.cardCtx))} · +${round.card.bonus}</span></div>
         <div class="slot-prompt"><span class="slot-q">${slot.prompt}</span><span class="turn-who">${playerTurn ? 'your turn' : 'VEX is thinking…'}</span></div>
@@ -147,7 +150,6 @@ export function renderPlay(state) {
         <button class="play-typed" data-action="play-typed" ${playerTurn ? '' : 'disabled'}>Play typed word</button></div>
       </div>
       ${previewHtml(state)}
-      ${message ? `<p class="message">${esc(message)}</p>` : ''}
     </main>
     <aside class="rail">
       <div class="vex-card">

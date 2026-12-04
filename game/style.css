@@ -175,7 +175,7 @@ body {
 .preview-reasons .ok { color: var(--good); }
 .preview-reasons .bad { color: var(--bad); }
 .preview-sentence { margin: 7px 0 0; font-style: italic; font-size: 19px; color: #d9d2f2; }
-.message { color: var(--gold); font-size: 15.5px; margin: 10px 2px 0; }
+.message { color: var(--gold); font-size: 18px; margin: 12px 0 0; border: 1px solid var(--gold); border-radius: 10px; padding: 10px 14px; background: var(--panel); }
 
 .rail { display: flex; flex-direction: column; gap: 12px; }
 .vex-card { display: flex; gap: 13px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 14px; }

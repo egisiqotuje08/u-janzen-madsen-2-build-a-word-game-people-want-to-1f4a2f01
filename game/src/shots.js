@@ -66,12 +66,17 @@ function rivalState() {
   play(r, 'BALLROOM', card('long'), ['BALLROOM', 'CAVE', 'TOWER', 'GARDEN', 'BEACH', 'FOREST']);
   play(r, 'MERRILY', card('music'), ['MERRILY', 'SOFTLY', 'HAPPILY', 'BRAVELY', 'PROUDLY', 'GREEDILY']);
   play(r, 'QUEEN', card('royal'), ['QUEEN', 'FOX', 'WITCH', 'CAT', 'OWL', 'WOLF']);
+  // The climax, resolved on screen: VEX's steal is armed on M, and STEERS
+  // both dodges the echo (steal foiled) and answers OCTOPUS (callback).
+  r.steal.player = { charges: 2, armed: true, echoLetter: 'M' };
   r.scores = { player: 101, vex: 107 };
-  r.dealTurn(card('double'), entries(['STEERS', 'GUARDS', 'JUGGLES', 'CROSSES', 'COUNTS', 'HIDES']));
+  const res = play(r, 'STEERS', card('double'), ['STEERS', 'GUARDS', 'JUGGLES', 'CROSSES', 'COUNTS', 'HIDES']);
+  r.dealTurn(card('world'), entries(['ROBOT', 'CAKE', 'SHIP', 'BELL', 'STAR', 'MAP']));
   return {
-    screen: 'play', match, round: r, previewIdx: 0, typed: '', typedQuote: null,
-    message: '', timeLeft: 25, guided: false,
-    vexMood: 'stung', vexText: 'The sentence remembers itself. “The octopus lights the robot in the ballroom merrily Then the queen.” …I hate that I love it.',
+    screen: 'play', match, round: r, previewIdx: null, typed: '', typedQuote: null,
+    message: res.stealNote ? `${res.stealNote} · CALLBACK +6 — the sea returns (OCTOPUS)` : '',
+    timeLeft: 25, guided: false,
+    vexMood: 'stung', vexText: 'The sentence remembers itself. “The octopus lights the robot in the ballroom merrily Then the queen steers.” …I hate that I love it.',
   };
 }
 
