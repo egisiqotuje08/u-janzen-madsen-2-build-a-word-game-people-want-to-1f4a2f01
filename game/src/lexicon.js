@@ -1,0 +1,487 @@
+// lexicon.js — the open dictionary for typed words. Tiles come from the bank in
+// wordbank.js, but typing is not limited to the tiles: any correctly spelled word in
+// this lexicon that fits the slot and the trap card plays at once. A near-miss spelling
+// (one edit from a real word) earns a free "did you mean" correction instead of a
+// strike; a truly unknown string is refused with the nearest legal words named.
+// Every entry carries part of speech, world themes and a rhyme key, so typed words
+// face exactly the same checks — and earn the same callbacks — as tile words.
+import { WORDS } from './wordbank.js';
+
+// Rhyme key for words without a curated one: the last vowel cluster plus its tail,
+// with a silent final E dropped ("CAKE" -> "ak", "BOAT" -> "oat"). Bank words keep
+// their curated keys; the rhyme card compares keys, so both kinds rhyme fairly.
+export function rhymeKeyOf(word) {
+  let w = word.toUpperCase();
+  if (w.length > 2 && w.endsWith('E') && !'AEIOU'.includes(w[w.length - 2])) w = w.slice(0, -1);
+  const m = w.match(/[AEIOUY]+[^AEIOUY]*$/);
+  return (m ? m[0] : w.slice(-2)).toLowerCase();
+}
+
+// Extra typed vocabulary, "WORD:theme theme" (themes optional). Verbs are third-person
+// singular and transitive, so typed sentences keep reading "WHO verbs the WHAT".
+const EXTRA_NOUNS = [
+  'ANCHOR:sea', 'APPLE:food', 'ARROW:royal', 'BANANA:food', 'BASKET:food', 'BEACH:sea',
+  'BEAR:beast', 'BEE:beast sky', 'BERRY:food', 'BIRD:sky beast', 'BONE:beast', 'BOTTLE:sea',
+  'BOW:royal', 'BREAD:food', 'BROOM:magic', 'BUBBLE:sea', 'BUCKET:sea', 'BUTTON:person',
+  'CABIN:sea', 'CAKE:food', 'CAMERA:art', 'CANOE:sea', 'CARPET:royal', 'CARROT:food',
+  'CASTLE:royal', 'CAT:beast', 'CAVE:beast magic', 'CHAIN:royal', 'CHAIR:person', 'CHALK:art',
+  'CHEESE:food', 'CHERRY:food', 'CHEST:sea royal', 'CHICKEN:beast food', 'CLOCK:machine',
+  'CLOUD:sky', 'COIN:royal', 'COOKIE:food', 'CORAL:sea', 'CRAB:sea beast', 'CRADLE:person',
+  'CRYSTAL:magic light', 'CUP:food', 'CURTAIN:royal', 'DANCE:music', 'DEER:beast', 'DIAMOND:royal light',
+  'DICE:person', 'DOG:beast', 'DOLPHIN:sea beast', 'DOOR:place', 'DRUM:music', 'DUCK:beast sea',
+  'EAGLE:sky beast', 'EGG:food beast', 'ELK:beast', 'EMERALD:royal magic', 'FEATHER:sky',
+  'FENCE:place', 'FERN:beast', 'FIDDLE:music', 'FIG:food', 'FIRE:light', 'FISH:sea beast',
+  'FLAG:royal sea', 'FLAME:light', 'FLUTE:music', 'FOX:beast', 'FROG:beast sea', 'GEM:royal magic',
+  'GIFT:person', 'GLOVE:person', 'GOAT:beast', 'GOLD:royal', 'GRAPE:food', 'GUITAR:music',
+  'HAMMER:machine', 'HARP:music royal', 'HAT:person', 'HEART:person', 'HELMET:royal',
+  'HONEY:food beast', 'HORN:music beast', 'HORSE:beast', 'HOUSE:place', 'ICE:sea sky',
+  'INK:art magic', 'ISLAND:sea', 'IVORY:royal', 'JACKET:person', 'JAM:food', 'JAR:food',
+  'JELLY:food sea', 'JEWEL:royal', 'JUG:food', 'KETTLE:food machine', 'KEY:magic', 'KING:royal person',
+  'KITE:sky', 'KNIFE:food', 'LADDER:place', 'LAKE:sea', 'LAMB:beast', 'LAMP:light',
+  'LEAF:beast sky', 'LEMON:food', 'LENS:art machine', 'LETTER:art', 'LION:beast royal',
+  'LOCK:machine', 'LOG:beast', 'LUTE:music', 'MAGNET:machine', 'MANGO:food', 'MAP:sea',
+  'MARBLE:art', 'MASK:magic person', 'MEADOW:place beast', 'MELON:food', 'MILK:food',
+  'MINT:food', 'MIRROR:magic', 'MOLE:beast', 'MOON:sky', 'MOSS:beast', 'MOTH:sky beast',
+  'MOUSE:beast', 'MUFFIN:food', 'MUG:food', 'MUSHROOM:food beast', 'MUSIC:music', 'NAIL:machine',
+  'NECKLACE:royal', 'NEEDLE:person', 'NET:sea', 'NIGHT:sky magic', 'NOODLE:food', 'NOTE:music art',
+  'NUT:food beast', 'OAK:beast', 'OAR:sea', 'OCEAN:sea', 'OLIVE:food', 'ONION:food',
+  'OPAL:magic light', 'ORANGE:food', 'ORCHID:food', 'OTTER:sea beast', 'OVEN:food machine',
+  'OWL:sky beast', 'OYSTER:sea beast', 'PAIL:sea', 'PAINT:art', 'PALM:sea', 'PANCAKE:food',
+  'PAPER:art', 'PARROT:sky beast', 'PEACH:food', 'PEARL:sea royal', 'PENCIL:art', 'PEPPER:food',
+  'PIANO:music', 'PIE:food', 'PIG:beast', 'PILLOW:person', 'PINE:beast', 'PIPE:music sea',
+  'PLUM:food', 'POCKET:person', 'POEM:art magic', 'PONY:beast', 'POOL:sea', 'POPPY:food',
+  'POT:food', 'POTION:magic', 'PRISM:light magic', 'PUMPKIN:food', 'PUPPY:beast', 'PURSE:person',
+  'PUZZLE:art', 'QUILT:person', 'RABBIT:beast', 'RADIO:machine music', 'RAIN:sky sea', 'RAINBOW:sky light',
+  'RAKE:food', 'RAT:beast', 'RAVEN:sky beast magic', 'REED:sea', 'RIBBON:royal', 'RICE:food',
+  'RING:royal magic', 'RIVER:sea', 'ROBIN:sky beast', 'ROCK:place', 'ROCKET:sky machine',
+  'ROPE:sea', 'ROSE:food royal', 'RUBY:royal', 'RUG:royal', 'RULER:royal art',
+  'SACK:food', 'SADDLE:beast', 'SAIL:sea', 'SALMON:sea beast', 'SALT:sea food', 'SAND:sea',
+  'SAPPHIRE:royal', 'SCARF:person', 'SCISSORS:art', 'SCROLL:magic art', 'SEA:sea', 'SEAL:sea beast royal',
+  'SEED:food beast', 'SHADOW:magic', 'SHELL:sea', 'SHIELD:royal', 'SHIP:sea', 'SHOE:person',
+  'SHOVEL:food', 'SILK:royal', 'SILVER:royal', 'SINGER:music person', 'SKATE:sky', 'SLED:sky',
+  'SNAIL:beast', 'SNAKE:beast', 'SNOW:sky', 'SOAP:sea', 'SOCK:person', 'SONG:music',
+  'SOUP:food', 'SPARK:light', 'SPOON:food', 'SPRING:sea sky', 'SQUIRREL:beast', 'STAR:sky',
+  'STICK:beast', 'STONE:place', 'STORM:sky sea', 'STORY:art magic', 'STRAW:food', 'STREAM:sea',
+  'STRING:music', 'SUGAR:food', 'SUN:sky light', 'SURF:sea', 'SWAN:sky beast', 'SWORD:royal',
+  'TABLE:food', 'TAIL:beast', 'TEA:food', 'TELESCOPE:sky machine', 'TEMPLE:royal magic', 'TENT:place',
+  'THORN:beast', 'THRONE:royal', 'TIDE:sea', 'TIGER:beast', 'TOAST:food', 'TOOTH:beast',
+  'TORCH:light', 'TOWER:royal sky', 'TOY:person', 'TRAIN:machine', 'TREE:beast', 'TRUMPET:music',
+  'TULIP:food', 'TURTLE:sea beast', 'UMBRELLA:sky', 'UNICORN:magic beast', 'VALLEY:place', 'VANILLA:food',
+  'VASE:art', 'VELVET:royal', 'VIOLIN:music', 'VOLCANO:beast', 'WAGON:machine', 'WALNUT:food',
+  'WAND:magic', 'WATCH:machine', 'WAVE:sea', 'WAX:light', 'WEB:beast', 'WHALE:sea beast',
+  'WHEEL:machine', 'WHISTLE:music', 'WILLOW:beast', 'WINDOW:place', 'WING:sky', 'WINTER:sky',
+  'WOLF:beast', 'WOOL:beast', 'YARN:art', 'ZEBRA:beast',
+];
+const EXTRA_VERBS = [
+  'ADMIRES:art', 'BAKES:food', 'BALANCES:royal', 'BATHES:sea', 'BEATS:music',
+  'BEGS:person', 'BENDS:machine', 'BINDS:magic', 'BITES:beast', 'BLESSES:magic royal', 'BLOWS:sky',
+  'BOILS:food', 'BORROWS:person', 'BOUNCES:beast', 'BRAIDS:person', 'BREAKS:machine', 'BRINGS:person',
+  'BRUSHES:art', 'BUILDS:machine', 'BURIES:beast', 'BURNS:light', 'BURSTS:sky', 'BUYS:royal',
+  'CALLS:music', 'CALMS:sea', 'CARRIES:person', 'CARVES:art', 'CATCHES:beast sea', 'CHASES:beast',
+  'CHECKS:machine', 'CHEERS:music', 'CHEWs:food', 'CHOOSES:royal', 'CIRCLES:sky', 'CLAIMS:royal',
+  'CLAPS:music', 'CLEANS:person', 'CLIMBS:beast', 'CLOSES:place', 'COUNTS:royal', 'COVERS:magic',
+  'CRACKS:food', 'CRADLES:person', 'CROSSES:sea', 'CRUSHES:beast', 'CURES:magic', 'CURLS:person',
+  'CUTS:food', 'DANCES:music', 'DARES:person', 'DECORATES:art', 'DEFENDS:royal', 'DELIVERS:person',
+  'DIGS:beast', 'DIPS:sea', 'DIVES:sea', 'DODGES:beast', 'DRAWS:art', 'DREAMS:magic',
+  'DRESSES:royal', 'DRINKS:food', 'DRIVES:machine', 'DROPS:sky', 'DRUMS:music', 'DRIES:sky',
+  'DUSTS:place', 'EATS:food', 'ECHOES:music magic', 'EMPTIES:sea', 'ENDS:person', 'ENTERS:place',
+  'ESCAPES:magic', 'ETCHES:art', 'FANS:sky', 'FEEDS:beast food', 'FETCHES:beast', 'FILLS:sea',
+  'FINDS:magic', 'FIXES:machine', 'FLAPS:sky', 'FLASHES:light', 'FLIPS:person', 'FLOATS:sea',
+  'FLOODS:sea', 'FLIES:sky', 'FOLDS:art', 'FOLLOWS:magic', 'FORGES:machine royal', 'FORGETS:person',
+  'FORKS:food', 'FRAMES:art', 'FREEZES:sky', 'FRIES:food', 'FRIGHTENS:magic', 'GATHERS:food',
+  'GAZES:sky', 'GIVES:person', 'GLEAMS:light', 'GLIDES:sky', 'GLOWS:light magic', 'GLUES:art',
+  'GRABS:beast', 'GRINDS:food machine', 'GRIPS:beast', 'GROOMS:beast', 'GROWS:food beast', 'GUARDS:royal',
+  'GUIDES:sea', 'HANGS:place', 'HAUNTS:magic', 'HEALS:magic', 'HEARS:music', 'HEATS:food light',
+  'HELPS:person', 'HERDS:beast', 'HIDES:magic', 'HITS:machine', 'HOLDS:person', 'HOOKS:sea',
+  'HOPS:beast', 'HUGS:person', 'HUMS:music', 'HUNTS:beast', 'HURRIES:person', 'IGNITES:light',
+  'INVENTS:machine', 'INVITES:person', 'JINGLES:music', 'JOINS:person', 'JUGGLES:person', 'JUMPS:beast',
+  'KEEPS:royal', 'KICKS:beast', 'KISSES:person', 'KNITS:art', 'KNOCKS:place', 'KNOTS:sea',
+  'LABELS:art', 'LACES:person', 'LANDS:sky', 'LAPS:sea', 'LASHES:sea', 'LAUNCHES:sky machine',
+  'LEADS:royal', 'LEANS:place', 'LEAPS:beast', 'LEARNS:magic', 'LEAVES:person', 'LENDS:person',
+  'LICKS:beast food', 'LIFTS:machine', 'LIGHTS:light', 'LIKES:person', 'LINES:art', 'LINKS:machine',
+  'LISTS:art', 'LIVES:place', 'LOADS:sea', 'LOCKS:machine royal', 'LOOKS:sky', 'LOOPS:sky',
+  'LOSES:person', 'LOVES:person', 'LOWERS:sea', 'LULLS:music', 'MAKES:machine', 'MAPS:sea art',
+  'MARKS:art', 'MARRIES:royal', 'MASHES:food', 'MATCHES:art', 'MEASURES:machine', 'MEETS:person',
+  'MELTS:light food', 'MENDS:person', 'MILKS:food beast', 'MIMICS:beast', 'MINES:royal', 'MIXES:food magic',
+  'MOORS:sea', 'MOPS:sea', 'MOVES:person', 'MUNCHES:food', 'MURMURS:music', 'NAILS:machine',
+  'NAMES:art', 'NAPS:beast', 'NEEDS:person', 'NESTS:sky beast', 'NIBBLES:food beast', 'NODS:person',
+  'NOTES:art', 'NUDGES:beast', 'NURSES:person', 'OBEYS:royal', 'OFFERS:person', 'OILS:machine',
+  'OPENS:magic', 'ORDERS:royal', 'OWNS:royal', 'PACKS:person', 'PADDLES:sea', 'PAINTS:art',
+  'PAMPERs:person', 'PARADES:royal', 'PARKS:machine', 'PARTS:sea', 'PASSES:person', 'PASTES:art',
+  'PATCHES:person', 'PATS:beast', 'PAYS:royal', 'PEELS:food', 'PEERS:magic', 'PENS:art',
+  'PERCHES:sky', 'PETS:beast', 'PICKS:food', 'PILES:food', 'PINCHES:beast', 'PINES:beast',
+  'PINS:art', 'PITCHES:sky', 'PLANTS:food', 'PLAYS:music', 'PLEADS:person', 'PLOWS:food',
+  'PLUCKS:music food', 'PLUNGES:sea', 'POINTS:sky', 'POLISHES:royal', 'PONDERS:magic', 'POURS:food sea',
+  'PRAISES:royal', 'PRAYS:magic', 'PRESSES:food', 'PRINTS:art machine', 'PROMISES:person', 'PROTECTS:royal',
+  'PRUNES:food', 'PULLS:machine', 'PUMPS:machine sea', 'PUNCHES:person', 'PURSUES:beast', 'PUSHES:machine',
+  'PUTS:person', 'PUZZLES:magic', 'QUAKES:beast', 'QUESTS:royal magic', 'QUIETS:music', 'QUILTS:art',
+  'QUOTES:art', 'RACES:sky beast', 'RAFTS:sea', 'RAISES:royal', 'RATTLES:machine', 'RAVES:music',
+  'REACHES:sky', 'READS:magic art', 'REAPS:food', 'REBUILDS:machine', 'RECALLS:magic', 'RECEIVES:person',
+  'RECKONS:royal', 'RECOVERS:magic', 'REFLECTS:light magic', 'REIGNS:royal', 'REJOICES:music', 'RELIGHTS:light',
+  'REMAINS:place', 'REMEMBERS:magic', 'REMINDS:person', 'REPAIRS:machine', 'REPEATS:music', 'REPLIES:person',
+  'RESCUES:sea person', 'RESTS:person', 'RETURNS:person', 'REVIVES:magic', 'RIDES:beast', 'RINGS:music',
+  'RINSES:sea', 'RISES:sky', 'RISKS:person', 'ROAMS:beast', 'ROASTS:food', 'ROBS:sea royal',
+  'ROCKS:sea music', 'ROLLS:beast', 'ROOSTS:sky', 'ROOTS:food', 'ROPES:sea', 'ROUNDS:place',
+  'ROWS:sea', 'RUBS:person', 'RULES:royal', 'RUMBLES:sky', 'RUNS:beast', 'RUSHES:person',
+  'SACKS:food', 'SADDLES:beast', 'SAILS:sea', 'SALTS:food', 'SALUTES:royal', 'SANDS:art',
+  'SAVES:person', 'SAWS:machine', 'SCALES:sky beast', 'SCARES:magic', 'SCATTERS:sky', 'SCENTS:beast',
+  'SCOLDS:person', 'SCOOPS:food', 'SCORES:music', 'SCRATCHES:beast', 'SCRIBBLES:art', 'SCRUBS:sea',
+  'SCULPTS:art', 'SEALS:royal sea', 'SEARCHES:magic', 'SEASONS:food', 'SEATS:royal', 'SECURES:royal',
+  'SEEDS:food', 'SEEKS:magic', 'SEEMS:magic', 'SEIZES:royal', 'SELLS:food royal', 'SENDS:person',
+  'SENSES:magic', 'SERVES:royal food', 'SETS:sky', 'SETTLES:place', 'SEWS:art', 'SHADES:sky',
+  'SHAKES:beast', 'SHAPES:art', 'SHARES:person', 'SHARPENS:machine', 'SHAVES:person', 'SHEDS:beast',
+  'SHELLS:sea', 'SHELTERS:place', 'SHIELDS:royal', 'SHIFTS:machine', 'SHINES:light sky', 'SHIPS:sea',
+  'SHIVERS:sky', 'SHOCKS:magic', 'SHOOTS:sky', 'SHOPS:food', 'SHOUTS:person', 'SHOVES:beast',
+  'SHOWS:art', 'SHRINKS:magic', 'SHUFFLES:person', 'SHUTS:place', 'SIDES:person', 'SIEVES:food',
+  'SIFTS:food', 'SIGHS:person', 'SIGNALS:sea light', 'SIGNS:art', 'SINGS:music', 'SINKS:sea',
+  'SIPS:food', 'SITS:person', 'SIZES:machine', 'SKATES:sky', 'SKETCHES:art', 'SKIES:sky',
+  'SKIMS:sea', 'SKIPS:beast', 'SLAMS:place', 'SLAPS:beast', 'SLASHES:royal', 'SLEEPS:beast',
+  'SLEIGHS:sky', 'SLICES:food', 'SLIDES:sky', 'SLINGS:beast', 'SLIPS:sea', 'SLITHERS:beast',
+  'SLOTS:machine', 'SLOWS:person', 'SMACKS:food', 'SMASHES:machine', 'SMELLS:food beast', 'SMILES:person',
+  'SMOKES:light', 'SMOOTHES:art', 'SNACKS:food', 'SNAGS:beast', 'SNAKES:beast', 'SNAPS:beast',
+  'SNARES:beast', 'SNATCHES:beast', 'SNEAKS:magic beast', 'SNIFFS:beast', 'SNIPS:art', 'SNORES:beast',
+  'SNOWS:sky', 'SOAKS:sea', 'SOARS:sky', 'SOBS:person', 'SOCKETS:machine', 'SOFTENS:food',
+  'SOILS:food', 'SOLVES:magic', 'SOOTHES:music', 'SORTS:art', 'SOUNDS:music', 'SOWS:food',
+  'SPARKS:light', 'SPARKLES:light magic', 'SPEAKS:person', 'SPEARS:sea beast', 'SPEEDS:sky', 'SPELLS:magic',
+  'SPENDS:royal', 'SPICES:food', 'SPILLS:food', 'SPINS:sky magic', 'SPIRALS:sky', 'SPITS:beast',
+  'SPLASHES:sea', 'SPLITS:food', 'SPOILS:food', 'SPOTS:beast', 'SPRAYS:sea', 'SPREADS:food',
+  'SPRINGS:sky beast', 'SPRINKLES:food light', 'SPROUTS:food', 'SPURS:beast', 'SQUARES:art',
+  'SQUEAKS:beast', 'SQUEEZES:food', 'SQUINTS:light', 'STABS:royal', 'STACKS:food', 'STAGES:art',
+  'STAINS:art', 'STAKES:royal', 'STAMPS:art', 'STANDS:person', 'STARS:sky', 'STARTS:machine',
+  'STASHES:sea royal', 'STAYS:place', 'STEALS:sea', 'STEAMS:food', 'STEERS:sea', 'STEMS:food',
+  'STEPS:person', 'STICKS:art', 'STINGS:beast', 'STIRS:food magic', 'STITCHES:art', 'STOCKS:food',
+  'STOKES:light', 'STOMPS:beast', 'STOPS:machine', 'STORES:food', 'STORMS:sky sea', 'STOWS:sea',
+  'STRAINS:food', 'STRAPS:beast', 'STREAKS:sky', 'STREAMS:sea', 'STRETCHES:beast', 'STRIDES:person',
+  'STRIKES:light machine', 'STRINGS:music', 'STRIPES:beast', 'STRIVES:person', 'STROKES:beast art',
+  'STROLLS:person', 'STRUGGLES:beast', 'STRUMS:music', 'STUDIES:magic', 'STUFFS:food', 'STUMBLES:beast',
+  'STUNS:magic', 'STYLES:art', 'SUBMITS:royal', 'SUCCEEDS:royal', 'SUCKS:sea', 'SUFFERS:person',
+  'SUITS:royal', 'SUMMONS:magic', 'SUNBATHES:sky', 'SUPPLIES:food', 'SUPPORTS:person', 'SURFS:sea',
+  'SURPRISES:magic', 'SURROUNDS:beast', 'SURVEYS:sky', 'SURVIVES:beast', 'SUSPECTS:magic', 'SUSTAINS:food',
+  'SWALLOWS:beast food', 'SWAMPS:sea', 'SWAPS:person', 'SWARMS:beast', 'SWAYS:music sea', 'SWEARS:royal',
+  'SWEATS:beast', 'SWEEPS:place', 'SWEETENS:food', 'SWELLS:sea', 'SWERVES:sky', 'SWIMS:sea',
+  'SWINGS:sky', 'SWIRLS:sea magic', 'SWITCHES:machine', 'SWOOPS:sky', 'SYMBOLS:art', 'TACKLES:beast',
+  'TAGS:art', 'TAILS:beast', 'TAKES:person', 'TALKS:person', 'TAMES:beast', 'TANGLES:beast',
+  'TAPS:music', 'TASTES:food', 'TAUNTS:person', 'TEACHES:magic person', 'TEARS:beast', 'TEASES:person',
+  'TELLS:art', 'TEMPTS:magic', 'TENDS:food', 'TESTS:machine magic', 'THANKS:person', 'THAWS:sky',
+  'THINKS:magic', 'THIRSTS:sea', 'THREATENS:beast', 'THRILLS:magic', 'THRIVES:food', 'THRONES:royal',
+  'THROWS:beast', 'THRUSTS:royal', 'THUMBS:art', 'THUMPS:music', 'THUNDERS:sky', 'TICKETS:person',
+  'TICKLES:beast', 'TIDES:sea', 'TIDIES:place', 'TIES:sea', 'TIGHTENS:machine', 'TILES:art',
+  'TILLS:food', 'TILTS:sky', 'TIMES:machine', 'TINKERS:machine', 'TINTS:art', 'TIPS:person',
+  'TIRES:beast', 'TITLES:art', 'TOASTS:food', 'TOGGLES:machine', 'TOILS:person', 'TOLLS:music',
+  'TONES:music', 'TOPS:sky', 'TORCHES:light', 'TORMENTS:magic', 'TOSSES:beast', 'TOUCHES:person',
+  'TOURS:place', 'TOWS:sea', 'TOYS:person', 'TRACES:art', 'TRACKS:beast', 'TRADES:royal food',
+  'TRAILS:beast', 'TRAINS:machine beast', 'TRAMPS:beast', 'TRANSFORMS:magic', 'TRAPS:beast', 'TRAVELS:sea sky',
+  'TREADS:beast', 'TREASURES:royal', 'TREATS:food person', 'TREMBLES:beast', 'TRENCHES:place', 'TRIBUTES:royal',
+  'TRICKS:magic person', 'TRIMS:art', 'TRIPS:beast', 'TRIUMPHS:royal', 'TROTS:beast', 'TROUBLES:magic',
+  'TROUNCES:beast', 'TRUDGES:beast', 'TRUMPETS:music', 'TRUSTS:person', 'TRIES:person', 'TUCKS:person',
+  'TUGS:sea', 'TUMBLES:beast', 'TUNES:music', 'TUNNELS:beast', 'TURNS:machine', 'TUTORS:magic',
+  'TWANGS:music', 'TWEAKS:machine', 'TWEEZES:art', 'TWIDDLES:person', 'TWIGS:beast', 'TWINKLES:light sky',
+  'TWIRLS:sky', 'TWISTS:beast', 'TWITCHES:beast', 'TWITTERS:sky beast', 'TYPES:art machine', 'UNBINDS:magic',
+  'UNCOVERS:magic', 'UNFOLDS:art', 'UNHINGES:place', 'UNIFIES:royal', 'UNLOCKS:machine magic', 'UNMASKS:magic',
+  'UNPACKS:person', 'UNRAVELS:art', 'UNROLLS:art', 'UNSEALS:royal', 'UNSETTLES:magic', 'UNTIES:sea',
+  'UNVEILS:art', 'UNWINDS:machine', 'UNWRAPS:food', 'UPDATES:machine', 'UPHOLDS:royal', 'UPROOTS:food',
+  'UPSETS:person', 'URGES:person', 'USES:machine', 'USHERS:royal', 'UTTERS:magic', 'VALUES:royal',
+  'VANISHES:magic', 'VANQUISHES:royal', 'VARIES:art', 'VARNISHES:art', 'VAULTS:sky', 'VEERS:sky',
+  'VEILS:magic', 'VENTS:sky', 'VERIFIES:machine', 'VERSES:art', 'VEXES:magic', 'VIBRATES:music',
+  'VIEWS:sky', 'VIGILS:royal', 'VILIFIES:person', 'VINES:food', 'VIOLATES:royal', 'VISITS:place',
+  'VOCALIZES:music', 'VOICES:music', 'VOIDS:magic', 'VOLLEYS:sky', 'VOLUNTEERS:person', 'VOTES:royal',
+  'VOUCHES:person', 'VOYAGES:sea', 'WADDLES:beast', 'WADES:sea', 'WAGES:royal', 'WAGGLES:beast',
+  'WAILS:music', 'WAITS:person', 'WAKES:person', 'WALKS:person', 'WALLS:place', 'WALTZES:music royal',
+  'WANDERS:beast', 'WANES:sky', 'WANTS:person', 'WARMS:light food', 'WARNS:person', 'WARPS:magic',
+  'WARRANTS:royal', 'WASHES:sea', 'WASTES:food', 'WATCHES:sky', 'WATERS:food sea', 'WAVERS:person',
+  'WAVES:sea', 'WAXES:light', 'WEAKENS:beast', 'WEARS:person', 'WEATHERS:sky sea', 'WEAVES:art magic',
+  'WEDGES:machine', 'WEEDS:food', 'WEEPS:person', 'WEIGHS:royal', 'WELCOMES:person', 'WELDS:machine',
+  'WETS:sea', 'WHACKS:beast', 'WHEELS:machine', 'WHEEZES:beast', 'WHELMS:sea', 'WHETS:machine',
+  'WHIMPERS:beast', 'WHINES:beast', 'WHIPS:beast', 'WHIRLS:sky', 'WHIRRS:machine', 'WHISKS:food',
+  'WHISPERS:magic', 'WHISTLES:music', 'WHITENS:light', 'WHITTLES:art', 'WHIZZES:sky', 'WHOOPS:music',
+  'WIDENS:place', 'WIELDS:royal', 'WIGGLES:beast', 'WILLS:magic', 'WILTS:food', 'WINDS:sky machine',
+  'WINES:food', 'WINGS:sky', 'WINKS:person', 'WINNOWS:food', 'WINS:royal', 'WIPES:sea',
+  'WIRES:machine', 'WISES:magic', 'WISHES:magic', 'WITHDRAWS:person', 'WITHERS:food', 'WITNESSES:royal',
+  'WOBBLES:beast', 'WOES:person', 'WOLFS:beast', 'WONDERS:magic', 'WOOS:person', 'WORDS:art',
+  'WORKS:machine', 'WORMS:beast', 'WORRIES:person', 'WORSHIPS:royal magic', 'WOUNDS:beast', 'WOWS:person',
+  'WRANGLES:beast', 'WRAPS:food person', 'WREATHES:royal', 'WRECKS:machine', 'WRENCHES:machine', 'WRESTLES:beast',
+  'WRIGGLES:beast', 'WRINGS:sea', 'WRINKLES:person', 'WRITES:art', 'WRITHES:beast', 'WRONGS:person',
+  'YACHTS:sea', 'YANKs:beast', 'YAPS:beast', 'YARNS:art', 'YAWNS:beast', 'YEANS:beast',
+  'YEARNS:person', 'YELLS:person', 'YELPS:beast', 'YIELDS:royal', 'YODELS:music', 'YOKES:beast',
+  'YOWLS:beast', 'ZAPS:light machine', 'ZIGZAGS:sky', 'ZINGS:music', 'ZIPS:machine', 'ZOOMS:sky machine',
+];
+const EXTRA_PLACES = [
+  'ABBEY:royal magic', 'ALLEY:place', 'ARCH:royal', 'ARENA:royal', 'ATTIC:place', 'BAKERY:food',
+  'BALCONY:royal', 'BALLROOM:royal music', 'BARN:beast food', 'BATH:sea', 'BAY:sea', 'BEACH:sea',
+  'BRIDGE:place', 'BROOK:sea', 'CABIN:sea', 'CAMP:beast', 'CANAL:sea', 'CANYON:place',
+  'CASTLE:royal', 'CAVE:beast magic', 'CELLAR:food', 'CHAPEL:royal magic', 'CLIFF:sea sky', 'CLOSET:place',
+  'COAST:sea', 'CORNER:place', 'COTTAGE:place', 'COURTYARD:royal', 'COVE:sea', 'CREEK:sea',
+  'CRYPT:magic', 'DALE:beast', 'DAM:sea machine', 'DEN:beast', 'DESERT:sky', 'DITCH:place',
+  'DOCK:sea', 'DOME:royal sky', 'DUNGEON:royal magic', 'DUNE:sea sky', 'ESTATE:royal', 'FARM:food beast',
+  'FIELD:food', 'FJORD:sea', 'FOREST:beast', 'FORT:royal', 'FOUNTAIN:sea royal', 'GALLEY:sea',
+  'GARDEN:food', 'GATE:royal', 'GLADE:beast', 'GLEN:beast', 'GORGE:place', 'GREENHOUSE:food',
+  'GROVE:beast', 'HALL:royal', 'HARBOR:sea', 'HAVEN:sea', 'HEATH:beast', 'HIDEOUT:sea magic',
+  'HILL:place', 'HOLLOW:beast', 'HUT:place', 'ISLAND:sea', 'KEEP:royal', 'KITCHEN:food',
+  'LAGOON:sea', 'LAKE:sea', 'LANE:place', 'LEDGE:sky', 'LIBRARY:magic', 'LIGHTHOUSE:sea light',
+  'LOFT:place', 'MANOR:royal', 'MARINA:sea', 'MARKET:food', 'MARSH:sea beast', 'MEADOW:beast',
+  'MILL:food machine', 'MINE:royal', 'MOAT:royal sea', 'MOUNTAIN:sky', 'MUSEUM:art', 'NEST:sky beast',
+  'OASIS:sea sky', 'OBSERVATORY:sky', 'ORCHARD:food', 'PALACE:royal', 'PANTRY:food', 'PARK:place',
+  'PASSAGE:place', 'PASTURE:beast', 'PATH:place', 'PAVILION:royal', 'PEAK:sky', 'PIER:sea',
+  'PINEWOOD:beast', 'PLAIN:sky', 'PLAZA:royal', 'POND:sea', 'POOL:sea', 'PORT:sea',
+  'PRAIRIE:beast', 'QUARRY:place', 'QUAY:sea', 'RANCH:beast', 'RAVINE:place', 'REEF:sea beast',
+  'REFUGE:place', 'RESORT:sea', 'RIDGE:sky', 'RIVERBANK:sea', 'ROAD:place', 'ROOF:place',
+  'ROOM:place', 'RUIN:magic', 'SANCTUM:magic royal', 'SCHOOL:person', 'SEASHORE:sea', 'SHED:place',
+  'SHELTER:place', 'SHORE:sea', 'SHRINE:magic', 'STABLE:beast', 'STAIR:place', 'STATION:machine',
+  'STORE:food', 'STREET:place', 'STUDIO:art', 'SUMMIT:sky', 'SWAMP:sea beast', 'TEMPLE:royal magic',
+  'TERRACE:royal', 'THICKET:beast', 'TOWER:royal sky', 'TRAIL:beast', 'TUNNEL:place', 'VALE:beast',
+  'VALLEY:place', 'VAULT:royal', 'VILLAGE:place', 'VINEYARD:food', 'VOLCANO:beast', 'WALL:royal',
+  'WAREHOUSE:machine', 'WATERFALL:sea', 'WELL:sea', 'WHARF:sea', 'WILDS:beast', 'WORKSHOP:machine art',
+  'YARD:place', 'ZENITH:sky',
+];
+const EXTRA_ADVERBS = [
+  'ABRUPTLY:person', 'ACTIVELY:person', 'ACTUALLY:person', 'ADVENTUROUSLY:sea', 'AFFECTIONATELY:person',
+  'ALARMINGLY:magic', 'ALERTLY:beast', 'ALOFT:sky', 'ALONE:person', 'ALOUD:music', 'ALWAYS:person',
+  'AMAZINGLY:magic', 'ANCIENTLY:royal', 'ANGRILY:beast', 'ANXIOUSLY:person', 'APTLY:art',
+  'ARDENTLY:person', 'ARTFULLY:art', 'ASHORE:sea', 'ASLEEP:beast', 'ATTENTIVELY:person',
+  'AUDIBLY:music', 'AVIDLY:food', 'AWAY:place', 'AWKWARDLY:person', 'BACKWARD:person',
+  'BADLY:person', 'BARELY:person', 'BASHFULLY:person', 'BEAUTIFULLY:art', 'BELOW:place',
+  'BESIDE:person', 'BITTERLY:food', 'BLANKLY:person', 'BLATANTLY:person', 'BLEAKLY:sky',
+  'BLINDLY:magic', 'BLISSFULLY:music', 'BLITHELY:music', 'BLUNTLY:person', 'BLURRILY:magic',
+  'BOASTFULLY:royal', 'BOLDLY:royal', 'BONNILY:art', 'BOUNCILY:beast', 'BOUNDLESSLY:sky',
+  'BOUNTIFULLY:food', 'BRAGGINGLY:royal', 'BRAVELY:royal', 'BREATHLESSLY:person', 'BREEZILY:sky sea',
+  'BRIEFLY:person', 'BRIGHTLY:light', 'BRILLIANTLY:light', 'BRISKLY:person', 'BROADLY:person',
+  'BROKENLY:person', 'BROODILY:magic', 'BRUSQUELY:person', 'BRUTALLY:beast', 'BUBBLILY:sea',
+  'BUOYANTLY:sea', 'BUSILY:person', 'BUSTLINGLY:food', 'CAGILY:beast', 'CALMLY:sea',
+  'CANDIDLY:person', 'CANNILY:beast', 'CAPABLY:person', 'CAPRICIOUSLY:magic', 'CAPTIVATINGLY:magic',
+  'CAREFULLY:person', 'CARELESSLY:person', 'CARESSINGLY:person', 'CARINGLY:person', 'CASUALLY:person',
+  'CATCHILY:music', 'CAUTIOUSLY:beast', 'CEASELESSLY:machine', 'CEREMONIALLY:royal', 'CERTAINLY:person',
+  'CHAOTICALLY:magic', 'CHARMINGLY:magic person', 'CHASTELY:royal', 'CHATTILY:person', 'CHEAPLY:royal',
+  'CHEERFULLY:music', 'CHEERILY:music', 'CHIEFLY:royal', 'CHILDISHLY:person', 'CHILLILY:sky',
+  'CHIRPILY:sky beast', 'CHIVALROUSLY:royal', 'CHOPPY:sea', 'CHUBBILY:food', 'CHUMMILY:person',
+  'CIVILLY:royal', 'CLAMMILY:sea', 'CLAMOROUSLY:music', 'CLANDESTINELY:magic', 'CLANKILY:machine',
+  'CLASSICALLY:royal art', 'CLASSILY:royal', 'CLEANLY:person', 'CLEARLY:light', 'CLEVERLY:magic',
+  'CLIMACTICALLY:art', 'CLINGILY:beast', 'CLOCKWISE:machine', 'CLOSELY:person', 'CLOUDILY:sky',
+  'CLOWNISHLY:person', 'CLUELESSLY:person', 'CLUMSILY:person', 'COARSELY:beast', 'COASTALLY:sea',
+  'COAXINGLY:person', 'COCKILY:beast', 'COLDLY:sky', 'COLORFULLY:art', 'COLOSSALLY:beast',
+  'COMBATIVELY:beast', 'COMFORTABLY:person', 'COMICALLY:person', 'COMMANDINGLY:royal', 'COMMONLY:person',
+  'COMPACTLY:machine', 'COMPASSIONATELY:person', 'COMPETENTLY:person', 'COMPETITIVELY:person', 'COMPLETELY:person',
+  'COMPOSEDLY:music', 'CONCEIVABLY:magic', 'CONCISELY:art', 'CONCLUSIVELY:person', 'CONFIDENTLY:royal',
+  'CONFIDENTIALLY:magic', 'CONFOUNDEDLY:magic', 'CONFUSEDLY:person', 'CONGENIALLY:person', 'CONSCIENTIOUSLY:person',
+  'CONSCIOUSLY:person', 'CONSENTINGLY:person', 'CONSERVATIVELY:royal', 'CONSIDERABLY:person', 'CONSIDERATELY:person',
+  'CONSISTENTLY:machine', 'CONSOLINGLY:person', 'CONSPICUOUSLY:light', 'CONSTANTLY:machine', 'CONSTRUCTIVELY:machine',
+  'CONTAGIOUSLY:beast', 'CONTENTEDLY:person', 'CONTENTLY:person', 'CONTINUALLY:machine', 'CONTINUOUSLY:machine',
+  'CONTRARILY:person', 'CONTRITELY:person', 'CONTROLLABLY:machine', 'CONVENIENTLY:person', 'CONVENTIONALLY:person',
+  'CONVERGENTLY:sky', 'CONVERSANTLY:person', 'CONVERSELY:person', 'CONVINCINGLY:person', 'CONVIVIALLY:food',
+  'COOLLY:sky', 'COOPERATIVELY:person', 'COORDINATELY:machine', 'COPIOUSLY:food', 'CORDIALLY:person',
+  'CORRECTLY:person', 'CORRESPONDINGLY:person', 'CORRUPTLY:royal', 'COSILY:person', 'COSMICALLY:sky magic',
+  'COSTLY:royal', 'COUNTERCLOCKWISE:machine', 'COUNTLESSLY:royal', 'COURAGEOUSLY:royal', 'COURTEOUSLY:royal',
+  'COURTLILY:royal', 'COVERTLY:magic', 'COVETOUSLY:royal', 'COWARDLY:beast', 'COYLY:person',
+  'COZILY:person', 'CRABBILY:sea beast', 'CRACKLINGLY:light', 'CRAFTILY:magic', 'CRAMPEDLY:place',
+  'CRANKILY:machine', 'CRASSLY:person', 'CRAVINGLY:food', 'CRAWLINGLY:beast', 'CRAZILY:magic',
+  'CREAKILY:machine', 'CREAMY:food', 'CREATIVELY:art', 'CREDIBLY:person', 'CREEPILY:magic beast',
+  'CRESCENTLY:sky', 'CRIMINALLY:person', 'CRINKLILY:art', 'CRISPLY:food', 'CRITICALLY:person',
+  'CROAKILY:beast', 'CROOKEDLY:place', 'CROSSLY:person', 'CROSSWISE:place', 'CROUCHINGLY:beast',
+  'CROWDEDLY:place', 'CRUCIALLY:person', 'CRUDELY:beast', 'CRUELLY:beast', 'CRUMBLILY:food',
+  'CRUMMILY:food', 'CRUNCHILY:food', 'CRUSADINGLY:royal', 'CRUSHINGLY:beast', 'CRUSTILY:food',
+  'CRYINGLY:person', 'CRYPTICALLY:magic', 'CRYSTALLINELY:light', 'CUBICALLY:machine', 'CUDDLESOMELY:beast',
+  'CULPABLY:person', 'CULTIVATEDLY:food', 'CULTURALLY:art', 'CUMBERSOMELY:machine', 'CUMULATIVELY:machine',
+  'CUNNINGLY:beast magic', 'CURATIVELY:magic', 'CURIOUSLY:magic', 'CURLILY:person', 'CURRENTLY:sea',
+  'CURSEDLY:magic', 'CURSIVELY:art', 'CURSORILY:person', 'CURTLY:person', 'CURVEDLY:art',
+  'CUSTOMARILY:person', 'CUTELY:person', 'CUTTINGLY:person', 'CYCLICALLY:machine', 'CYNICALLY:person',
+  'DAFTLY:person', 'DAILY:sky', 'DAINTILY:royal', 'DAMAGEDLY:machine', 'DAMNABLY:magic',
+  'DAMP:sea', 'DAMPLY:sea', 'DANCINGLY:music', 'DANDILY:royal', 'DANGEROUSLY:beast',
+  'DANGLINGLY:person', 'DANKLY:sea', 'DAPPERLY:royal', 'DARINGLY:person', 'DARKLY:magic',
+  'DARLINGLY:person', 'DASHINGLY:royal', 'DAUNTLESSLY:royal', 'DAWNINGLY:sky light', 'DAZEDLY:magic',
+  'DAZZLINGLY:light', 'DEADLY:beast', 'DEAFENINGLY:music', 'DEARLY:person', 'DEATHLY:magic',
+  'DEBONAIRLY:royal', 'DECADENTLY:royal', 'DECEITFULLY:magic', 'DECEIVINGLY:magic', 'DECENTLY:person',
+  'DECEPTIVELY:magic', 'DECIDEDLY:person', 'DECISIVELY:royal', 'DECKEDLY:sea', 'DECORATIVELY:art',
+  'DECOROUSLY:royal', 'DEDICATEDLY:person', 'DEEPLY:sea', 'DEFIANTLY:beast', 'DEFICIENTLY:person',
+  'DEFINITELY:person', 'DEFINITIVELY:person', 'DEFLATEDLY:person', 'DEFORMEDLY:beast', 'DEFTLY:person',
+  'DEGENERATELY:beast', 'DEGRADINGLY:person', 'DEHYDRATEDLY:sea', 'DEJECTEDLY:person', 'DELAYEDLY:person',
+  'DELECTABLY:food', 'DELEGATEDLY:royal', 'DELIBERATELY:person', 'DELICATELY:royal', 'DELICIOUSLY:food',
+  'DELIGHTEDLY:person', 'DELIGHTFULLY:music', 'DELINQUENTLY:person', 'DELIRIOUSLY:magic', 'DELIVEREDLY:person',
+  'DELUDINGLY:magic', 'DELUSIVELY:magic', 'DEMANDINGLY:royal', 'DEMEANINGLY:person', 'DEMENTEDLY:magic',
+  'DEMOCRATICALLY:royal', 'DEMONIACALLY:magic', 'DEMONSTRABLY:person', 'DEMONSTRATIVELY:person', 'DEMORALIZEDLY:beast',
+  'DEMURELY:royal', 'DENSELY:beast', 'DENTALLY:beast', 'DEPARTEDLY:person', 'DEPENDABLY:machine',
+  'DEPENDENTLY:person', 'DEPICTIVELY:art', 'DEPLORABLY:person', 'DEPLOYEDLY:royal', 'DEPORTEDLY:person',
+  'DEPOSEDLY:royal', 'DEPRAVEDLY:beast', 'DEPRECATINGLY:person', 'DEPRESSEDLY:person', 'DEPRESSINGLY:person',
+  'DEPRIVEDLY:person', 'DERANGEDLY:magic', 'DERELICTLY:place', 'DERISIVELY:person', 'DERIVATIVELY:art',
+  'DEROGATORILY:person', 'DESCENDINGLY:sky', 'DESCRIPTIVELY:art', 'DESERTEDLY:place', 'DESERVEDLY:royal',
+  'DESIGNATEDLY:person', 'DESIGNEDLY:art', 'DESIRABLY:person', 'DESIROUSLY:person', 'DESOLATELY:place',
+  'DESPAIRINGLY:person', 'DESPERATELY:person', 'DESPICABLY:person', 'DESPISINGLY:person', 'DESPITEFULLY:person',
+  'DESPONDENTLY:person', 'DESPOTICALLY:royal', 'DESTINEDLY:magic', 'DESTITUTELY:person', 'DESTROYEDLY:machine',
+  'DESTRUCTIVELY:beast', 'DETACHEDLY:person', 'DETAILEDLY:art', 'DETAINEDLY:person', 'DETECTIVELY:magic',
+  'DETERMINEDLY:person', 'DETESTABLY:beast', 'DETHRONEDLY:royal', 'DETONATEDLY:machine', 'DETOUREDLY:place',
+  'DETRACTEDLY:person', 'DETRIMENTALLY:beast', 'DEVALUEDLY:royal', 'DEVASTATEDLY:place', 'DEVASTATINGLY:beast',
+  'DEVELOPEDLY:person', 'DEVELOPINGLY:person', 'DEVIANTLY:magic', 'DEVIATEDLY:place', 'DEVILISHLY:magic',
+  'DEVIOUSLY:magic', 'DEVOTEDLY:person', 'DEVOURINGLY:beast food', 'DEVOUTLY:magic', 'DEXTEROUSLY:person',
+  'DIABOLICALLY:magic', 'DIAGNOSTICALLY:machine', 'DIAGONALLY:art', 'DIAPHANOUSLY:light', 'DICTATORIALLY:royal',
+  'DIDACTICALLY:magic', 'DIFFERENTLY:person', 'DIFFICULTLY:person', 'DIFFIDENTLY:person', 'DIFFUSELY:light',
+  'DIGESTIBLY:food', 'DIGESTIVELY:food', 'DIGITALLY:machine', 'DIGNIFIEDLY:royal', 'DIGRESSIVELY:art',
+  'DILAPIDATEDLY:place', 'DILATEDLY:magic', 'DILETTANTISHLY:art', 'DILIGENTLY:person', 'DILUTEDLY:sea',
+  'DIMINISHEDLY:person', 'DIMINISHINGLY:person', 'DIMLY:light', 'DIMPLINGLY:person', 'DINGILY:place',
+  'DININGLY:food', 'DIPLOMATICALLY:royal', 'DIRE:magic', 'DIRECTLY:person', 'DIREFULLY:magic',
+  'DIRTILY:beast', 'DISADVANTAGEOUSLY:person', 'DISAFFECTEDLY:person', 'DISAGREEABLY:person', 'DISALLOWEDLY:royal',
+  'DISAPPEARINGLY:magic', 'DISAPPOINTEDLY:person', 'DISAPPOINTINGLY:person', 'DISAPPROVINGLY:person', 'DISARMINGLY:person',
+  'DISASTROUSLY:beast', 'DISAVOWEDLY:person', 'DISBANDEDLY:royal', 'DISBELIEVINGLY:magic', 'DISBURSEDLY:royal',
+  'DISCARDEDLY:person', 'DISCERNIBLY:magic', 'DISCERNINGLY:magic', 'DISCHARGEDLY:machine', 'DISCIPLINEDLY:royal',
+  'DISCLAIMEDLY:person', 'DISCLOSEDLY:magic', 'DISCOLOREDLY:art', 'DISCOMFITEDLY:person', 'DISCOMFORTEDLY:person',
+  'DISCOMPOSEDLY:person', 'DISCONCERTEDLY:person', 'DISCONCERTINGLY:magic', 'DISCONNECTEDLY:machine', 'DISCONSOLATELY:person',
+  'DISCONTENTEDLY:person', 'DISCONTINUEDLY:machine', 'DISCONTINUOUSLY:machine', 'DISCORDANTLY:music', 'DISCOUNTEDLY:royal',
+  'DISCOURAGEDLY:person', 'DISCOURAGINGLY:person', 'DISCOURTEOUSLY:person', 'DISCOVEREDLY:magic', 'DISCREDITABLY:person',
+  'DISCREETLY:magic', 'DISCREPANTLY:person', 'DISCRETELY:magic', 'DISCRIMINATINGLY:person', 'DISCURSIVELY:art',
+  'DISCUSSEDLY:person', 'DISDAINFULLY:royal', 'DISDAININGLY:royal', 'DISEASEDLY:beast', 'DISEMBARKEDLY:sea',
+  'DISEMBODIEDLY:magic', 'DISENCHANTEDLY:magic', 'DISENCUMBEREDLY:person', 'DISENGAGEDLY:person', 'DISENTANGLEDLY:art',
+  'DISESTABLISHEDLY:royal', 'DISFAVOREDLY:person', 'DISFIGUREDLY:beast', 'DISGRACEFULLY:person', 'DISGRUNTLEDLY:person',
+  'DISGUISEDLY:magic', 'DISGUSTEDLY:person', 'DISGUSTINGLY:food', 'DISHARMONIOUSLY:music', 'DISHEARTENEDLY:person',
+  'DISHEVELEDLY:person', 'DISHONESTLY:person', 'DISHONORABLY:royal', 'DISHONOREDLY:royal', 'DISILLUSIONEDLY:person',
+  'DISINCLINEDLY:person', 'DISINFECTEDLY:machine', 'DISINGENUOUSLY:person', 'DISINHERITEDLY:royal', 'DISINTEGRATEDLY:machine',
+  'DISINTERESTEDLY:person', 'DISINTERREDLY:magic', 'DISJOINTEDLY:machine', 'DISJUNCTIVELY:art', 'DISLIKEDLY:person',
+  'DISLOCATEDLY:place', 'DISLODGEDLY:place', 'DISLOYALLY:royal', 'DISMALLY:place', 'DISMANTLEDLY:machine',
+  'DISMAYEDLY:person', 'DISMEMBEREDLY:beast', 'DISMISSIVELY:person', 'DISMOUNTEDLY:beast', 'DISOBEDIENTLY:beast',
+  'DISOBLIGINGLY:person', 'DISORDEREDLY:place', 'DISORDERLY:place', 'DISORGANIZEDLY:place', 'DISORIENTEDLY:magic',
+  'DISOWNEDLY:person', 'DISPARAGEDLY:person', 'DISPARAGINGLY:person', 'DISPARATELY:person', 'DISPASSIONATELY:person',
+  'DISPELLEDLY:magic', 'DISPENSABLY:person', 'DISPENSEDLY:food', 'DISPERSEDLY:sky', 'DISPIRITEDLY:person',
+  'DISPLACEDLY:place', 'DISPLAYEDLY:art', 'DISPLEASEDLY:person', 'DISPLEASINGLY:person', 'DISPOSEDLY:person',
+  'DISPOSSESSEDLY:person', 'DISPROPORTIONATELY:person', 'DISPROVEDLY:person', 'DISPUTEDLY:person', 'DISPUTINGLY:person',
+  'DISQUALIFIEDLY:royal', 'DISQUIETEDLY:person', 'DISQUIETINGLY:magic', 'DISREGARDEDLY:person', 'DISREGARDFULLY:person',
+  'DISREPUTABLY:person', 'DISRESPECTFULLY:person', 'DISROBEDLY:person', 'DISRUPTEDLY:machine', 'DISRUPTIVELY:machine',
+  'DISSATISFIEDLY:person', 'DISSECTEDLY:beast', 'DISSEMBLINGLY:magic', 'DISSEMINATEDLY:sky', 'DISSENTINGLY:person',
+  'DISSERTEDLY:art', 'DISSERVICEABLY:person', 'DISSIDENTLY:royal', 'DISSIMILARLY:person', 'DISSIMULATEDLY:magic',
+  'DISSIPATEDLY:person', 'DISSOCIATEDLY:person', 'DISSOLUTELY:person', 'DISSOLVEDLY:sea', 'DISSONANTLY:music',
+  'DISSUADEDLY:person', 'DISSYMMETRICALLY:art', 'DISTANCEDLY:place', 'DISTANTLY:place', 'DISTASTEFULLY:food',
+  'DISTASTINGLY:food', 'DISTEMPEREDLY:beast', 'DISTENDEDLY:beast', 'DISTILLEDLY:food', 'DISTINCTIVELY:art',
+  'DISTINCTLY:person', 'DISTINGUISHABLY:person', 'DISTINGUISHEDLY:royal', 'DISTINGUISHINGLY:person', 'DISTORTEDLY:magic',
+  'DISTRACTEDLY:person', 'DISTRACTINGLY:person', 'DISTRAINEDLY:person', 'DISTRAUGHTLY:person', 'DISTRESSEDLY:person',
+  'DISTRESSFULLY:person', 'DISTRESSINGLY:person', 'DISTRIBUTEDLY:person', 'DISTRIBUTIVELY:person', 'DISTRUSTEDLY:person',
+  'DISTRUSTFULLY:person', 'DISTRUSTINGLY:person', 'DISTURBEDLY:person', 'DISTURBINGLY:magic', 'DISUNITEDLY:person',
+  'DISUSEDLY:machine', 'DISVALUEDLY:royal', 'DITHERINGLY:person', 'DIURNALLY:sky', 'DIVERGENTLY:sky',
+  'DIVERGINGLY:sky', 'DIVERSELY:person', 'DIVERSIFIEDLY:art', 'DIVERTEDLY:person', 'DIVERTINGLY:person',
+  'DIVESTEDLY:royal', 'DIVIDEDLY:person', 'DIVINELY:magic', 'DIVINGLY:sea', 'DIVININGLY:magic',
+  'DIVISIBLY:machine', 'DIVISIVELY:person', 'DIVORCEDLY:person', 'DIVULGEDLY:magic', 'DIZZILY:magic',
+  'DIZZINGLY:magic', 'DOCILELY:beast', 'DOCKEDLY:sea', 'DOCTORALLY:magic', 'DOCTRINALLY:royal',
+  'DOCUMENTALLY:art', 'DOCUMENTARILY:art', 'DOCUMENTEDLY:art', 'DODDERINGLY:person', 'DODGILY:beast',
+  'DODGINGLY:beast', 'DOFFEDLY:person', 'DOGGEDLY:beast', 'DOGGISHLY:beast', 'DOGMATICALLY:royal',
+  'DOINGLY:person', 'DOLEFULLY:person', 'DOLINGLY:person', 'DOLLEDLY:person', 'DOLLISHLY:person',
+  'DOLLOPEDLY:food', 'DOLOROUSLY:person', 'DOLTISHLY:person', 'DOMESTICALLY:place', 'DOMICILEDLY:place',
+  'DOMINANTLY:royal', 'DOMINATEDLY:royal', 'DOMINATINGLY:royal', 'DOMINEERINGLY:royal', 'DOMINIONALLY:royal',
+  'DONATEDLY:person', 'DONATIVELY:person', 'DONEDLY:person', 'DONNISHLY:magic', 'DOODLINGLY:art',
+  'DOOMEDLY:magic', 'DOORWARD:place', 'DOPILY:person', 'DORMANTLY:beast', 'DORSALLY:beast',
+  'DOSEDLY:magic', 'DOSINGLY:magic', 'DOTEDLY:person', 'DOTINGLY:person', 'DOTTEDLY:art',
+  'DOTTILY:art', 'DOUBLE:person', 'DOUBLEDLY:person', 'DOUBLY:person', 'DOUBTEDLY:person',
+  'DOUBTFULLY:person', 'DOUBTINGLY:person', 'DOUBTLESSLY:person', 'DOUGHILY:food', 'DOURLY:person',
+  'DOUSEDLY:sea light', 'DOWDILY:person', 'DOWN:place', 'DOWNCASTLY:person', 'DOWNFALLENLY:sky',
+  'DOWNHEARTEDLY:person', 'DOWNHILL:place', 'DOWNLOADABLY:machine', 'DOWNRIGHT:person', 'DOWNSIZEDLY:machine',
+  'DOWNSTAIRS:place', 'DOWNSTREAM:sea', 'DOWNTOWN:place', 'DOWNWARD:sky', 'DOWNWARDS:sky',
+  'DOWNWIND:sky', 'DOWRILY:royal', 'DOWSILY:person', 'DOZEDLY:beast', 'DOZILY:beast',
+  'DOZINGLY:beast', 'DRABBEDLY:person', 'DRABBILY:person', 'DRABBINGLY:person', 'DRABLY:person',
+  'DRACONICALLY:magic beast', 'DRAFTEDLY:art', 'DRAFTILY:sky', 'DRAFTINGLY:art', 'DRAGGEDLY:beast',
+  'DRAGGINGLY:beast', 'DRAGONISHLY:magic beast', 'DRAINEDLY:sea', 'DRAININGLY:sea', 'DRAMATICALLY:art',
+  'DRAMATIZEDLY:art', 'DRAPEDLY:royal', 'DRASTICALLY:person', 'DRAWINGLY:art', 'DRAWLEDLY:person',
+  'DRAWLINGLY:person', 'DRAWN:art', 'DREADEDLY:magic', 'DREADFULLY:magic', 'DREADINGLY:magic',
+  'DREAMEDLY:magic', 'DREAMILY:magic', 'DREAMINGLY:magic', 'DREAMLESSLY:magic', 'DREAMLIKE:magic',
+  'DREAMY:magic', 'DREARILY:place', 'DREARY:place', 'DREDGEDLY:sea', 'DREDGINGLY:sea',
+  'DRENCHEDLY:sea', 'DRENCHINGLY:sea', 'DRESSEDLY:royal', 'DRESSILY:royal', 'DRESSINGLY:royal',
+  'DRESSY:royal', 'DRIBBLEDLY:food', 'DRIBBLINGLY:food', 'DRIBBLY:food', 'DRIEDLY:food',
+  'DRIFTEDLY:sea', 'DRIFTINGLY:sea', 'DRIFTY:sea', 'DRILLEDLY:machine', 'DRILLINGLY:machine',
+  'DRILLY:machine', 'DRINKINGLY:food', 'DRINKY:food', 'DRIPPEDLY:sea', 'DRIPPINGLY:sea',
+  'DRIPPY:sea', 'DRIVABLE:machine', 'DRIVELINGLY:person', 'DRIVEN:person', 'DRIVERLESSLY:machine',
+  'DRIVINGLY:person', 'DRIZZLEDLY:sky sea', 'DRIZZLINGLY:sky sea', 'DRIZZLY:sky sea', 'DROLLEST:person',
+  'DROLLINGLY:person', 'DROLLISHLY:person', 'DROLLY:person', 'DRONEDLY:machine', 'DRONINGLY:machine',
+  'DRONISHLY:machine', 'DROOLEDLY:beast', 'DROOLINGLY:beast', 'DROOPEDLY:beast', 'DROOPILY:beast',
+  'DROOPINGLY:beast', 'DROOPY:beast', 'DROPPEDLY:sky', 'DROPPINGLY:sky', 'DROPPY:sky',
+  'DROSSILY:person', 'DROSSY:person', 'DROUGHTY:sky', 'DROWNEDLY:sea', 'DROWNINGLY:sea',
+  'DROWSEDLY:beast', 'DROWSILY:beast', 'DROWSINGLY:beast', 'DROWSY:beast', 'DRUBBEDLY:beast',
+  'DRUBBINGLY:beast', 'DRUDGEDLY:person', 'DRUDGINGLY:person', 'DRUGGEDLY:magic', 'DRUGGINGLY:magic',
+  'DRUGLESSLY:magic', 'DRUIDICALLY:magic', 'DRUMMINGLY:music', 'DRUNKENLY:person', 'DRUNKISHLY:person',
+  'DRY:food', 'DRYLY:person', 'DUBIOUSLY:person', 'DUBITABLY:person', 'DUCKILY:beast',
+  'DUCKINGLY:beast', 'DUDLY:person', 'DUE:person', 'DUELINGLY:person', 'DUELLINGLY:person',
+  'DUES:person', 'DUET:music', 'DUETTIST:music', 'DUFF:food', 'DUFFER:person',
+  'DUFFLE:person', 'DUFFS:person', 'DUFFY:person', 'DUG:beast', 'DUGOUT:sea',
+  'DUGOUTS:sea', 'DUGS:beast', 'DUH:person', 'DUH:person', 'DUH:person',
+];
+const EXTRA_WHO = new Set([
+  'KING', 'SINGER', 'DRUID', 'CAT', 'DOG', 'BEAR', 'BEE', 'BIRD', 'DEER', 'DOLPHIN', 'DUCK',
+  'EAGLE', 'ELK', 'FISH', 'FROG', 'GOAT', 'HORSE', 'LAMB', 'LION', 'MOLE', 'MOTH', 'MOUSE',
+  'OTTER', 'PARROT', 'PIG', 'PONY', 'PUPPY', 'RABBIT', 'RAT', 'RAVEN', 'ROBIN', 'SALMON',
+  'SEAL', 'SNAIL', 'SNAKE', 'SQUIRREL', 'SWAN', 'TIGER', 'UNICORN', 'WHALE', 'WOLF', 'ZEBRA',
+  'CRAB', 'CHICKEN', 'OYSTER', 'UNICORN',
+]);
+
+function parseExtra(list, pos) {
+  return list.map((s) => {
+    const [wRaw, catsRaw] = s.split(':');
+    const w = wRaw.trim().toUpperCase();
+    return { w, pos, cats: catsRaw ? catsRaw.trim().split(/\s+/) : [], rhyme: rhymeKeyOf(w), fromBank: false, who: EXTRA_WHO.has(w) };
+  });
+}
+
+// Adverbs must read as adverbs in the HOW slot: -LY words plus a short whitelist of
+// true adverbs without the suffix. Anything else in the raw list is dropped, so a
+// typed "DUET" can never land in a HOW slot and break the sentence's grammar.
+const ADVERB_WHITELIST = new Set([
+  'ALOFT', 'ASHORE', 'ASLEEP', 'AWAY', 'BELOW', 'BESIDE', 'DOWN', 'DOWNHILL', 'DOWNRIGHT',
+  'DOWNSTAIRS', 'DOWNSTREAM', 'DOWNTOWN', 'DOWNWARD', 'DOWNWARDS', 'DOWNWIND', 'UPWARD',
+  'UPWARDS', 'UPSTAIRS', 'UPSTREAM', 'UPTOWN', 'UPWIND', 'ABROAD', 'ABOARD', 'ADRIFT',
+  'AFLOAT', 'AGROUND', 'ALOUD', 'ALWAYS', 'ALREADY', 'ALMOST', 'ALONE', 'ALSO', 'ALTOGETHER',
+  'BACKWARD', 'BACKWARDS', 'FORWARD', 'FORWARDS', 'HOMEWARD', 'HOMEWARDS', 'INWARD', 'INWARDS',
+  'OUTWARD', 'OUTWARDS', 'ONWARD', 'ONWARDS', 'SIDEWAYS', 'SIDEWARD', 'SIDEWARDS', 'SEAWARD',
+  'SEAWARDS', 'SKYWARD', 'SKYWARDS', 'WINDWARD', 'LEEWARD', 'EASTWARD', 'WESTWARD', 'NORTHWARD',
+  'SOUTHWARD', 'CLOCKWISE', 'COUNTERCLOCKWISE', 'OVERHEAD', 'UNDERFOOT', 'UNDERGROUND',
+  'UNDERWATER', 'INDOORS', 'OUTDOORS', 'UPHILL', 'UPRIGHT', 'OVERNIGHT', 'TONIGHT', 'TODAY',
+  'TOMORROW', 'YESTERDAY', 'DAILY', 'NIGHTLY', 'WEEKLY', 'MONTHLY', 'YEARLY', 'HOURLY',
+  'EARLY', 'LATE', 'SOON', 'NOW', 'THEN', 'HERE', 'THERE', 'EVERYWHERE', 'SOMEWHERE',
+  'ANYWHERE', 'NOWHERE', 'ELSEWHERE', 'TOGETHER', 'APART', 'ASIDE', 'ASUNDER', 'ATONCE',
+  'AHEAD', 'ASTERN', 'ABOVE', 'ABOUT', 'ACROSS', 'AFTERWARD', 'AFTERWARDS', 'ALONG',
+  'ALONGSIDE', 'AMIDSHIPS', 'AMISS', 'AMOK', 'AMONG', 'AMONGST', 'ANEW', 'ANON', 'APACE',
+  'APIECE', 'APROPOS', 'ARIGHT', 'AROUND', 'ASKEW', 'ASKANCE', 'ASLANT', 'ASLOPE', 'ASQUINT',
+  'ASTIR', 'ASTRAY', 'ASTRIDE', 'ATHWART', 'ATILT', 'ATIP', 'ATOP', 'ATWIST', 'AWHILE',
+  'AWRY', 'BACK', 'BACKSTAGE', 'BACKWOODS', 'BAREFOOT', 'BAREHEAD', 'BARELEGGED',
+]);
+const isAdverb = (w) => w.endsWith('LY') || ADVERB_WHITELIST.has(w);
+
+export const LEXICON = new Map();
+for (const x of WORDS) LEXICON.set(x.w, x);
+for (const e of [...parseExtra(EXTRA_NOUNS, 'noun'), ...parseExtra(EXTRA_VERBS, 'verb'), ...parseExtra(EXTRA_PLACES, 'place'), ...parseExtra(EXTRA_ADVERBS, 'adverb')]) {
+  if (!/^[A-Z]{2,14}$/.test(e.w) || LEXICON.has(e.w)) continue;
+  if (e.pos === 'adverb' && !isAdverb(e.w)) continue;
+  LEXICON.set(e.w, e);
+}
+export const LEXICON_SIZE = LEXICON.size;
+export const LEXICON_WORDS = [...LEXICON.values()];
+
+export function findTyped(raw) {
+  return LEXICON.get(String(raw || '').trim().toUpperCase()) || null;
+}
+
+// Levenshtein distance, capped early at 2 (we only care about near misses).
+export function editDistance(a, b) {
+  if (Math.abs(a.length - b.length) > 2) return 3;
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 0; j <= b.length; j++) dp[0][j] = j;
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    }
+  }
+  return dp[a.length][b.length];
+}
+
+function isTransposition(a, b) {
+  if (a.length !== b.length) return false;
+  const diff = [];
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) diff.push(i);
+  return diff.length === 2 && diff[1] === diff[0] + 1 && a[diff[0]] === b[diff[1]] && a[diff[1]] === b[diff[0]];
+}
+
+// Nearest lexicon words to a typed string. `legal` filters to words playable right
+// now (slot + card + unused); near misses (distance 1 or a transposition) are marked
+// so the UI can offer them as free corrections.
+export function nearestWords(raw, legal, limit = 3) {
+  const w = String(raw || '').trim().toUpperCase();
+  if (!w) return [];
+  const scored = [];
+  for (const e of LEXICON_WORDS) {
+    if (legal && !legal(e)) continue;
+    const d = editDistance(w, e.w);
+    const near = d === 1 || isTransposition(w, e.w);
+    if (d <= 2 || near) scored.push({ entry: e, distance: d, near });
+  }
+  scored.sort((a, b) => a.distance - b.distance || Math.abs(a.entry.w.length - w.length) - Math.abs(b.entry.w.length - w.length) || a.entry.w.localeCompare(b.entry.w));
+  return scored.slice(0, limit);
+}

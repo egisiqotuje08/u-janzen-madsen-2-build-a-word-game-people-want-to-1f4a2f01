@@ -1,43 +1,28 @@
-// audio.js — LAST WORD sound cues, synthesized with WebAudio (no files, no network).
-// A bright chime for a legal word, a low buzz for a rejected one, a swoop when VEX
-// steals, a flip tick for the trap card and a small fanfare at match end.
+// audio.js — tiny WebAudio feedback: a soft tick per word, a rising chime for a
+// callback, a low thud for a strike, a seal chord at round end. No assets, no
+// network; the AudioContext is created on the first user gesture.
 let ctx = null;
-
 function ac() {
-  if (!ctx) {
-    const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) return null;
-    ctx = new AC();
-  }
+  if (!ctx) { try { ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch { return null; } }
   if (ctx.state === 'suspended') ctx.resume();
   return ctx;
 }
-
-function tone(freq, dur, type = 'sine', gain = 0.12, when = 0, slideTo = null) {
-  const a = ac();
-  if (!a) return;
-  const t0 = a.currentTime + when;
-  const osc = a.createOscillator();
-  const g = a.createGain();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freq, t0);
-  if (slideTo) osc.frequency.exponentialRampToValueAtTime(slideTo, t0 + dur);
-  g.gain.setValueAtTime(gain, t0);
-  g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-  osc.connect(g).connect(a.destination);
-  osc.start(t0);
-  osc.stop(t0 + dur + 0.02);
+function tone(freq, dur, type = 'sine', gain = 0.08, delay = 0) {
+  const a = ac(); if (!a) return;
+  const o = a.createOscillator(); const g = a.createGain();
+  o.type = type; o.frequency.value = freq;
+  const t = a.currentTime + delay;
+  g.gain.setValueAtTime(gain, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(a.destination);
+  o.start(t); o.stop(t + dur + 0.02);
 }
-
-// sfx(kind): 'good' | 'great' | 'bad' | 'vex' | 'steal' | 'flip' | 'fanfare'
-export function sfx(kind) {
-  try {
-    if (kind === 'good') { tone(523, 0.09); tone(784, 0.12, 'sine', 0.1, 0.06); }
-    else if (kind === 'great') { tone(659, 0.09); tone(880, 0.1, 'sine', 0.11, 0.06); tone(1318, 0.16, 'sine', 0.1, 0.12); }
-    else if (kind === 'bad') { tone(196, 0.18, 'square', 0.07, 0, 130); }
-    else if (kind === 'vex') { tone(392, 0.08, 'triangle', 0.09); tone(330, 0.11, 'triangle', 0.09, 0.07); }
-    else if (kind === 'steal') { tone(880, 0.1, 'sawtooth', 0.06, 0, 220); }
-    else if (kind === 'flip') { tone(440, 0.05, 'triangle', 0.06, 0, 660); }
-    else if (kind === 'fanfare') { [523, 659, 784, 1046].forEach((f, i) => tone(f, 0.16, 'sine', 0.11, i * 0.09)); }
-  } catch { /* sound is decoration; never break the game for it */ }
-}
+export const sfx = {
+  word: () => tone(520, 0.09, 'triangle'),
+  bold: () => { tone(660, 0.1, 'triangle'); tone(880, 0.12, 'triangle', 0.06, 0.06); },
+  callback: () => { tone(523, 0.12, 'sine'); tone(659, 0.12, 'sine', 0.07, 0.08); tone(784, 0.16, 'sine', 0.07, 0.16); },
+  strike: () => tone(140, 0.18, 'sawtooth', 0.05),
+  foil: () => { tone(392, 0.1, 'square', 0.04); tone(587, 0.14, 'square', 0.04, 0.07); },
+  collect: () => { tone(330, 0.12, 'square', 0.04); tone(220, 0.18, 'square', 0.04, 0.08); },
+  seal: () => { tone(392, 0.2, 'sine'); tone(523, 0.24, 'sine', 0.07, 0.1); tone(659, 0.3, 'sine', 0.07, 0.2); },
+};
