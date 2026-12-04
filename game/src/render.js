@@ -121,8 +121,9 @@ export function renderPlay(state) {
   }).join('');
   return `<div class="stage">
   <header class="topbar">
-    <div class="brand"><span class="brand-name">LAST WORD</span><span class="brand-sub">first to 2 rounds · 24 trap cards · one rival steals your streak</span></div>
+    <div class="brand"><span class="brand-name">LAST WORD</span><span class="brand-sub">first to 2 rounds · steal the ending</span></div>
     <div class="scoreboard">${pips(match.wins.player, 'you')}<span class="score">YOU <b>${round.scores.player}</b> · VEX <b>${round.scores.vex}</b></span>${pips(match.wins.vex, 'vex')}
+    <span class="streak" title="your streak: each word in a row adds +1, up to +5">streak ${'●'.repeat(Math.min(round.streak.player, 5))}${'○'.repeat(Math.max(0, 5 - round.streak.player))}</span>
     <span class="round-pill">ROUND ${match.roundNo}</span><span class="strikes">strikes ${'✕'.repeat(round.strikes)}${'·'.repeat(3 - round.strikes)}</span></div>
     <div class="timer"><div class="timer-fill" style="width:${timerPct}%"></div><span class="timer-num">${Math.ceil(timeLeft)}s</span></div>
   </header>
@@ -134,7 +135,7 @@ export function renderPlay(state) {
       ${stealBar(round)}
       <div class="turn-bar">
         <div class="trap-card"><span class="trap-label">TRAP CARD</span><span class="trap-name">${esc(cardName(round.card, round.cardCtx))}</span><span class="trap-blurb">${esc(cardBlurb(round.card, round.cardCtx))} · +${round.card.bonus}</span></div>
-        <div class="slot-prompt"><span class="slot-key">${slot.label}</span><span class="slot-q">${slot.prompt}</span><span class="turn-who">${playerTurn ? 'your turn' : 'VEX is thinking…'}</span></div>
+        <div class="slot-prompt"><span class="slot-q">${slot.prompt}</span><span class="turn-who">${playerTurn ? 'your turn' : 'VEX is thinking…'}</span></div>
       </div>
       ${callbackStrip(round)}
       ${guided ? `<p class="coach">Guided first turn: the lit slot is WHO and the gold card is this turn's rule. Hover a tile to see its exact price — plant a theme (sea, magic, royal…) that clause 2 can answer later for +6.</p>` : ''}
