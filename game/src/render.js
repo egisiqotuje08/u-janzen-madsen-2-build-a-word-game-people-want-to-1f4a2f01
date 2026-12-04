@@ -1,8 +1,10 @@
 // render.js — the stage. The sentence is the largest type on screen; gold
 // words are the player's, violet words are VEX's, glue words print grey.
-// The cover is a live fork, not a poster: a real first-turn choice with
-// priced tiles. The SEAL screen turns the finished sentence into a poster
-// and shows its working — every callback and alliteration that scored.
+// The cover shows one system only — build the sentence, dodge the steal —
+// as a live priced choice; callbacks, strikes and the lexicon wait for the
+// duel screens where they happen. The SEAL screen turns the finished
+// sentence into a poster and shows its working — every callback and
+// alliteration that scored — and the end screen names the tie chain.
 
 import { SLOTS } from './round.js';
 import { cardName, cardBlurb } from './constraints.js';
@@ -146,13 +148,12 @@ export function renderCover(state) {
       <p class="cover-sentence">The <b class="you">octopus</b> <b class="vex">bewitches</b> the <span class="cover-blank">WHAT?</span> in the <b class="vex">cave</b> …</p>
       <div class="cover-row"><span class="cover-trap">TRAP CARD · ${esc(c.cardName)} · +${c.cardBonus}</span><span class="cover-slot">YOUR TURN — WHAT · hover a tile: its price is exact</span></div>
       <div class="cover-tiles">${tiles}</div>
-      <p class="cover-fork">Then clause 2 answers clause 1 — and two BOLD PICKs arm VEX's STEAL: foil the echo, or lose half your streak.</p>
+      <p class="cover-fork">Bold words arm VEX's steal. Dodge the echo, keep your streak.</p>
     </div>
     <div class="cover-rules">
-      <p><b>1</b> Take turns: WHO → DOES → WHAT → WHERE → HOW, twice — 10 words, one sentence.</p>
-      <p><b>2</b> Every turn flips a trap card. Play a tile, or type any word from a ${LEXICON_SIZE}-word lexicon.</p>
-      <p><b>3</b> Answer clause 1's world (sea, magic, royal…) for CALLBACK +6 — greed or meaning, never both.</p>
-      <p><b>4</b> Three strikes lose the round. Win 2 rounds to take the match.</p>
+      <p><b>1</b> Take turns building one sentence — 10 words, two clauses.</p>
+      <p><b>2</b> Each turn flips a trap card. Every price is exact before you commit.</p>
+      <p><b>3</b> First to 2 rounds wins. Three strikes lose a round.</p>
     </div>
     <button class="big-btn" data-action="start">Start the duel</button>
     <p class="cover-foot">Keyboard + mouse · 25-second turns · first round guided · no account, no network</p>
@@ -203,6 +204,7 @@ export function renderEnd(state) {
       <p class="best">“${esc(sentenceText(best.round.sentence, 10))}”</p>
       <p class="seal-meta">story score ${story.total} — crowned by callbacks + alliteration, not by length</p></div>
     </div>
+    <p class="seal-legend">Tied round? Drawn. Level after 3 rounds? Most points, then one sudden-death sentence.</p>
     <button class="big-btn" data-action="again">Play again</button>
   </div>`;
 }

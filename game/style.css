@@ -33,7 +33,7 @@ body {
   border: 1.5px solid var(--gold); border-radius: 14px; background: var(--panel);
   padding: 20px 26px 16px; max-width: 880px; margin: 0 auto;
 }
-.cover-sentence { font-size: 34px; margin: 4px 0 14px; font-style: italic; }
+.cover-sentence { font-size: 40px; margin: 4px 0 14px; font-style: italic; white-space: nowrap; }
 .cover-sentence b { font-style: normal; }
 .cover-sentence .you { color: var(--gold); }
 .cover-sentence .vex { color: var(--violet); }
@@ -47,9 +47,9 @@ body {
 .cover-tiles { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
 .cover-tile {
   background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px;
-  padding: 12px 8px 10px; font-size: 25px; letter-spacing: .05em;
+  padding: 14px 8px 12px; font-size: 30px; letter-spacing: .05em;
 }
-.cover-tile small { display: block; font-size: 13.5px; color: var(--good); margin-top: 4px; letter-spacing: 0; }
+.cover-tile small { display: block; font-size: 15px; color: var(--good); margin-top: 4px; letter-spacing: 0; }
 .cover-tile.pick { border-color: var(--gold); box-shadow: 0 0 0 1px var(--gold) inset; }
 .cover-tile.trap small { color: var(--bad); }
 .cover-fork { margin: 14px 0 2px; font-size: 16.5px; }

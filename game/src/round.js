@@ -130,9 +130,18 @@ export class Round {
   quoteEntry(entry) {
     const view = this.view();
     const q = quote(view, entry);
-    const all = [...this.quotes.filter((x) => x.entry.w !== entry.w), q];
+    // Keep tile order when re-marking BOLD: markBold breaks ties by array
+    // order, so appending the played word last would let a tie flip the
+    // premium between the displayed tile price and the amount paid.
+    const idx = this.quotes.findIndex((x) => x.entry.w === entry.w);
+    const all = idx >= 0 ? this.quotes.map((x, i) => (i === idx ? q : x)) : [...this.quotes, q];
     markBold(all);
-    return finishQuote(view, q);
+    all.forEach((x) => finishQuote(view, x));
+    if (idx >= 0) {
+      this.quotes = all;
+      this.tiles.forEach((t, i) => { t.quote = this.quotes[i]; });
+    }
+    return q;
   }
 
   // Play a tile by index. Returns a result describing what happened.

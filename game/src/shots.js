@@ -30,9 +30,9 @@ export function coverData() {
   const tiles = round.tiles.slice(0, 3).map((t) => {
     const q = t.quote;
     let meta, cls = '';
-    if (!q.legal) { meta = 'breaks the card — costs a strike'; cls = 'trap'; }
-    else if (q.bold) { meta = `+${q.paidTotal} · BOLD PICK — feeds the STEAL`; }
-    else { meta = `+${q.paidTotal} · plants SKY — clause 2 can answer +6`; cls = 'pick'; }
+    if (!q.legal) { meta = 'breaks the card'; cls = 'trap'; }
+    else if (q.bold) { meta = `+${q.paidTotal} · BOLD — arms the steal`; }
+    else { meta = `+${q.paidTotal} · safe pick`; cls = 'pick'; }
     return { w: t.entry.w, meta, cls };
   });
   return { cardName: cardName(round.card, round.cardCtx), cardBonus: round.card.bonus, tiles };
