@@ -84,7 +84,7 @@ function stageFork(st) {
     if (!staged) { playSmart(st); if (st.turn === 'vex') vexPlay(st); }
   }
   st.streak = 3; st.bestStreak = Math.max(st.bestStreak, 3);
-  st.stealCharge = 2; st.stealArmed = true;
+  st.stealCharge = 2; st.stealArmed = true; st.stealNote = '';
   const cbPv = cbTile ? previewFor(st, cbTile.entry) : null;
   const foilPv = foilTile ? previewFor(st, foilTile.entry) : null;
   // The banner teaches the echo test with this exact fork as the worked example:
@@ -92,7 +92,10 @@ function stageFork(st) {
   // her a legal next word lets the steal collect; a letter with no legal next word foils it.
   const cbW = cbTile ? cbTile.entry.w : 'BEWITCHES';
   const foilW = foilTile ? foilTile.entry.w : 'HIDES';
-  st.feedback = { kind: 'bad', html: `⚠ <b>STEAL ARMED</b> — VEX echoes your first letter: <b>${cbW}</b> leaves her a ${cbW[0]} word, she collects · <b>${foilW}</b> leaves her no ${foilW[0]} word — FOIL.` };
+  // Both prices in the banner itself, each with its reason — the comparison is the lesson.
+  st.feedback = { kind: 'bad', html: cbPv && foilPv
+    ? `⚠ <b>STEAL ARMED</b> — <b>${cbW} +${cbPv.points}</b>: ${themePhrase(cbPv.cb.theme)}, VEX echoes ${cbW[0]} and steals · <b>${foilW} +${foilPv.points}</b>: no ${foilW[0]} word for VEX — <b>FOIL</b>, streak holds.`
+    : `⚠ <b>STEAL ARMED</b> — VEX echoes your first letter: <b>${cbW}</b> leaves her a ${cbW[0]} word, she collects · <b>${foilW}</b> leaves her no ${foilW[0]} word — FOIL.` };
   st.bubble = 'My steal is armed, darling. Answer your sentence… or starve me.';
   // Theatre: the CALLBACK word is previewed — meaning and price in one reading.
   if (cbTile) st.previewEntry = cbTile.entry;
@@ -109,10 +112,10 @@ function stageFork(st) {
 
 export function applyShot(st, shot) {
   if (shot === 'cover') {
-    // TITLE SCREEN: the hero fork itself, staged from real play — giant title, the
-    // sentence with the answering word in place, both fork prices compared.
+    // COVER: the hero fork in live play — the game itself mid-sentence, the answering
+    // word previewed in the theatre, both fork prices compared in the banner and on
+    // the tile chips. Gameplay first, readable at a glance.
     stageFork(st);
-    st.titleScreen = true;
   } else if (shot === 'duel') {
     // THE ANTI-BOLD ANSWER: clause 2 under a card where shorter pays more, and the
     // previewed short word still answers clause 1 — meaning without greed, with the

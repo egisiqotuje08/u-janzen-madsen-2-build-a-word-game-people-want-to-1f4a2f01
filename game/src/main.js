@@ -13,7 +13,7 @@ let st = newMatch(seed);
 if (shot) applyShot(st, shot);
 // Real play opens on the title screen: the hero fork staged as a live demo of the
 // game's central decision. PLAY starts a fresh match — the demo never leaks into it.
-else applyShot(st, 'cover');
+else { applyShot(st, 'cover'); st.titleScreen = true; }
 
 document.getElementById('tsPlay').addEventListener('click', () => {
   Object.assign(st, newMatch(seed));
