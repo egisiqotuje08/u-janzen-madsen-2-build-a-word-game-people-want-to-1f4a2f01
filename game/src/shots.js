@@ -23,10 +23,11 @@ function play(round, word, cardSpec, handWords) {
 }
 
 export function coverData() {
+  // The cover is the game's second turn: one word in, the fork priced —
+  // a cold player can see exactly where a match begins.
   const round = new Round(mulberry(7), 'player');
   play(round, 'OCTOPUS', card('world'), ['OCTOPUS', 'FOX', 'WITCH', 'QUEEN', 'CAT', 'OWL']);
-  play(round, 'BEWITCHES', card('magic'), ['BEWITCHES', 'STEALS', 'HIDES', 'COUNTS', 'OPENS', 'FINDS']);
-  round.dealTurn(card('starts', 'S'), entries(['STAR', 'SWORD', 'KNIGHT', 'CAKE', 'SHIP', 'BELL']));
+  round.dealTurn(card('starts', 'S'), entries(['SINGS', 'STEALS', 'HIDES', 'COUNTS', 'OPENS', 'FINDS']));
   const tiles = round.tiles.slice(0, 3).map((t) => {
     const q = t.quote;
     let meta, cls = '';

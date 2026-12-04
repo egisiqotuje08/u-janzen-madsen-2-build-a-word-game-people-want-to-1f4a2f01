@@ -40,6 +40,12 @@ export function sentenceHtml(sentence, slotIdx, candidate = null) {
   return out;
 }
 
+// VEX's signature: a masked cat-thief holding one stolen gold letter.
+function vexFace(mood) {
+  const mouth = mood === 'stung' ? 'M24 47 Q32 41 40 47' : 'M23 41 Q32 49 41 41';
+  return `<svg class="vex-face" viewBox="0 0 64 64" aria-hidden="true"><path d="M14 22 L10 6 L26 13 M50 22 L54 6 L38 13" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M12 24 Q12 52 32 54 Q52 52 52 24 Q52 12 32 12 Q12 12 12 24" fill="none" stroke="currentColor" stroke-width="3"/><path d="M13 27 Q32 21 51 27 L51 33 Q32 27 13 33 Z" fill="currentColor" opacity=".85"/><circle cx="24" cy="29" r="2.4" fill="#17102e"/><circle cx="40" cy="29" r="2.4" fill="#17102e"/><path d="${mouth}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="53" cy="52" r="9" fill="none" stroke="#e8c268" stroke-width="2.5"/><text x="53" y="57" text-anchor="middle" font-size="12" fill="#e8c268" font-family="Georgia, serif" font-weight="bold">A</text></svg>`;
+}
+
 function pips(wins, cls) {
   return `<span class="pips">${[0, 1].map((i) => `<span class="pip ${i < wins ? 'on ' + cls : ''}"></span>`).join('')}</span>`;
 }
@@ -55,15 +61,17 @@ function tugRibbon(sentence, slotIdx) {
   return `<div class="tug-ribbon" aria-label="sentence ownership: gold yours, violet VEX's">${blocks}</div>`;
 }
 
-function stealMeter(label, steal, active) {
-  const state = steal.armed ? 'armed' : (steal.charges > 0 ? 'charging' : 'dormant');
-  const note = steal.armed
-    ? `dodge <b class="echo-letter">${steal.echoLetter}</b> or the streak halves`
-    : steal.charges > 0 ? `one more BOLD arms it` : 'two BOLD picks arm it';
-  return `<div class="charge ${state} ${active ? '' : 'quiet'}">
-    <div class="charge-head"><span class="charge-label">${label}</span>
-    <span class="charge-pips">${[0, 1].map((i) => `<span class="cpip ${steal.armed || i < steal.charges ? 'on' : ''}"></span>`).join('')}</span></div>
-    <div class="charge-note">${note}</div></div>`;
+// One steal bar for both sides: whose steal is armed, the letter to
+// dodge, and the charge pips — the whole fork state in a single line.
+function stealBar(round) {
+  const side = (label, steal, dodgeWho) => {
+    const pips = [0, 1].map((i) => `<span class="cpip ${steal.armed || i < steal.charges ? 'on' : ''}"></span>`).join('');
+    const note = steal.armed
+      ? `${dodgeWho} dodge <b class="echo-letter">${steal.echoLetter}</b> or the streak halves`
+      : steal.charges > 0 ? 'one more BOLD arms it' : 'two BOLD picks arm it';
+    return `<span class="steal-side ${steal.armed ? 'armed' : ''}"><span class="steal-label">${label}</span> ${pips} ${note}</span>`;
+  };
+  return `<div class="steal-bar">${side('YOUR STEAL', round.steal.vex, 'VEX must')}<span class="steal-sep">·</span>${side("VEX'S STEAL", round.steal.player, 'you must')}</div>`;
 }
 
 function tilesHtml(round, previewIdx) {
@@ -123,6 +131,7 @@ export function renderPlay(state) {
     <main class="play-main">
       <div class="sentence">${sentenceHtml(round.sentence, round.slotIdx)}</div>
       ${tugRibbon(round.sentence, round.slotIdx)}
+      ${stealBar(round)}
       <div class="turn-bar">
         <div class="trap-card"><span class="trap-label">TRAP CARD</span><span class="trap-name">${esc(cardName(round.card, round.cardCtx))}</span><span class="trap-blurb">${esc(cardBlurb(round.card, round.cardCtx))} · +${round.card.bonus}</span></div>
         <div class="slot-prompt"><span class="slot-key">${slot.label}</span><span class="slot-q">${slot.prompt}</span><span class="turn-who">${playerTurn ? 'your turn' : 'VEX is thinking…'}</span></div>
@@ -140,11 +149,9 @@ export function renderPlay(state) {
     </main>
     <aside class="rail">
       <div class="vex-card">
-        <svg class="vex-face" viewBox="0 0 64 64" aria-hidden="true"><rect x="8" y="10" width="48" height="44" rx="10" fill="none" stroke="currentColor" stroke-width="3"/><path d="M14 12 L20 4 M50 12 L44 4" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="24" cy="28" r="3" fill="currentColor"/><circle cx="40" cy="28" r="3" fill="currentColor"/><path d="${vexMood === 'stung' ? 'M24 46 Q32 40 40 46' : 'M24 40 Q32 47 40 40'}" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>
+        ${vexFace(vexMood)}
         <div class="vex-text"><span class="vex-name">VEX · ${esc(vexMood)}</span><p>${esc(vexText)}</p></div>
       </div>
-      ${stealMeter('YOUR STEAL ARMED'.replace(' ARMED', round.steal.vex.armed ? ' ARMED' : ''), round.steal.vex, true)}
-      ${stealMeter('VEX STEAL', round.steal.player, true)}
     </aside>
   </div></div>`;
 }
@@ -157,11 +164,12 @@ export function renderCover(state) {
     <h1 class="cover-title">LAST WORD</h1>
     <p class="cover-sub">Build one sentence together. Steal the ending. First to 2 rounds wins.</p>
     <div class="cover-card">
-      <p class="cover-sentence">The <b class="you">octopus</b> <b class="vex">bewitches</b> the <span class="cover-blank">WHAT?</span> in the <b class="vex">cave</b> …</p>
-      <div class="tug-ribbon cover-tug" aria-label="sentence ownership: gold yours, violet VEX's"><span class="tug-block player"></span><span class="tug-block vex"></span><span class="tug-block now"></span><span class="tug-block vex"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span></div>
-      <div class="cover-row"><span class="cover-trap">TRAP CARD · ${esc(c.cardName)} · +${c.cardBonus}</span><span class="cover-slot">YOUR TURN — WHAT · hover a tile: its price is exact</span></div>
+      <p class="cover-sentence">The <b class="you">octopus</b> <span class="cover-blank">DOES?</span> the …</p>
+      <div class="tug-ribbon cover-tug" aria-label="sentence ownership: gold yours, violet VEX's"><span class="tug-block player"></span><span class="tug-block now"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span><span class="tug-block open"></span></div>
+      <div class="cover-row"><span class="cover-trap">TRAP CARD · ${esc(c.cardName)} · +${c.cardBonus}</span><span class="cover-slot">YOUR TURN — DOES · hover a tile: its price is exact</span></div>
       <div class="cover-tiles">${tiles}</div>
       <p class="cover-fork">Bold words arm VEX's steal. Dodge the echo, keep your streak.</p>
+      <p class="cover-vex">${vexFace('smug')} VEX, the word-thief: “I only need the last word.”</p>
     </div>
     <div class="cover-rules">
       <p><b>1</b> Take turns building one sentence — 10 words, two clauses.</p>

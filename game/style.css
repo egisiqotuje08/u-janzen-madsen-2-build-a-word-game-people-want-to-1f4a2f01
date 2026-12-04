@@ -181,11 +181,15 @@ body {
 .vex-face { width: 62px; height: 62px; color: var(--violet); flex: none; }
 .vex-name { letter-spacing: .22em; font-size: 12px; color: var(--violet); }
 .vex-text p { margin: 5px 0 0; font-style: italic; font-size: 15.5px; line-height: 1.45; }
-.charge { border: 1px solid var(--line); border-radius: 10px; padding: 10px 14px; background: var(--panel); }
-.charge.armed { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad) inset; }
-.charge-head { display: flex; justify-content: space-between; align-items: center; }
-.charge-label { letter-spacing: .14em; font-size: 13.5px; }
-.charge-pips { display: inline-flex; gap: 4px; }
+.steal-bar { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; background: var(--panel); font-size: 14.5px; margin-bottom: 12px; }
+.steal-side.armed { color: var(--bad); }
+.steal-label { letter-spacing: .12em; font-size: 12.5px; color: var(--muted); }
+.steal-side.armed .steal-label { color: var(--bad); }
+.steal-sep { color: var(--muted); }
+.cpip { display: inline-block; width: 18px; height: 7px; border-radius: 4px; background: var(--panel-2); border: 1px solid var(--line); vertical-align: middle; margin-right: 3px; }
+.cpip.on { background: var(--bad); border-color: var(--bad); }
+.cover-vex { display: flex; align-items: center; justify-content: center; gap: 10px; color: var(--violet); font-size: 16px; margin: 12px 0 2px; }
+.cover-vex .vex-face { width: 36px; height: 36px; }
 .cpip { width: 20px; height: 9px; border-radius: 4px; background: var(--panel-2); border: 1px solid var(--line); display: inline-block; }
 .cpip.on { background: var(--bad); border-color: var(--bad); }
 .charge-note { color: var(--muted); font-size: 13.5px; margin-top: 4px; }
