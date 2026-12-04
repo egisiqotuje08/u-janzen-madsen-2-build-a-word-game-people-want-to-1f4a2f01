@@ -55,6 +55,7 @@ button{font-family:inherit;cursor:pointer}
 .preview{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 16px;margin-top:12px;min-height:86px}
 .preview-line{margin:0;font-size:17px}
 .preview-line.warn{color:var(--gold)}
+.preview-settle{margin:6px 0 0;font-size:13.5px;color:var(--muted)}
 .preview-next{margin:8px 0 0;font-size:20px;font-style:italic;color:#e8e2ff}
 .preview.idle .preview-line{color:var(--muted)}
 .reasons{list-style:none;margin:8px 0 0;padding:0;font-size:14px}

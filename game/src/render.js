@@ -33,9 +33,9 @@ function slotRailHtml(round) {
 
 function chargeHtml(who, charges, label) {
   const n = charges[who];
-  if (charges.player === 0 && charges.vex === 0) return ''; // calm stage: meters sleep until the first charge
   const armed = n >= 2;
-  return `<div class="charge ${armed ? 'armed' : ''}"><span class="charge-label">${label} STEAL ${armed ? 'ARMED' : `charge ${n}/2`}</span><span class="charge-pips">${[0, 1].map((i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span><span class="charge-note">${armed ? 'next word: foil the echo or lose half your streak' : 'one more BOLD PICK arms the steal'}</span></div>`;
+  const dormant = charges.player === 0 && charges.vex === 0;
+  return `<div class="charge ${armed ? 'armed' : ''} ${dormant ? 'dormant' : ''}"><span class="charge-label">${label} STEAL ${armed ? 'ARMED' : `charge ${n}/2`}</span><span class="charge-pips">${[0, 1].map((i) => `<i class="${i < n ? 'on' : ''}"></i>`).join('')}</span><span class="charge-note">${armed ? 'next word: foil the echo or lose half your streak' : '2 BOLD PICKs arm the steal'}</span></div>`;
 }
 
 function callbackStripHtml(round) {
@@ -78,7 +78,13 @@ function previewHtml(state) {
     const reasons = (preview.reasons || []).map((r) => `<li class="${r.ok ? 'ok' : 'bad'}">${r.ok ? '✓' : '✗'} ${esc(r.text)}</li>`).join('');
     return `<div class="preview miss"><p class="preview-line">${esc(preview.quote?.lines?.[0] || 'Not a legal play.')}</p><ul class="reasons">${reasons}</ul>${sug ? `<div class="suggestions">${sug}</div>` : ''}</div>`;
   }
-  return `<div class="preview"><p class="preview-line">${esc(preview.lines[0])}</p>${preview.lines[1] ? `<p class="preview-line warn">${esc(preview.lines[1])}</p>` : ''}<p class="preview-next">${esc(preview.nextSentence)}</p></div>`;
+  const settle = [];
+  const round = state.match.round;
+  const prev = round.sentence.at(-1)?.entry.w || '';
+  const word = (preview.word || preview.entry?.w || '').toUpperCase();
+  if (word && prev && word[0] === prev[0]) settle.push(`same-letter neighbours bank +4 at the seal (${prev}·${word})`);
+  if (round.sentence.length === 9) settle.push('this is the 10th word: LAST WORD +10 at the seal');
+  return `<div class="preview"><p class="preview-line">${esc(preview.lines[0])}</p>${preview.lines[1] ? `<p class="preview-line warn">${esc(preview.lines[1])}</p>` : ''}${settle.length ? `<p class="preview-settle">At the seal: ${esc(settle.join(' · '))}.</p>` : ''}<p class="preview-next">${esc(preview.nextSentence)}</p></div>`;
 }
 
 export function playHtml(state) {
